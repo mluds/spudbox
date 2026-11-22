@@ -187,6 +187,10 @@ test_services() {
   if has media-fixup; then check_service media-fixup.timer; fi
   if has auto-update; then check_service spudbox-auto-update.timer; fi
   if has anibridge; then check_service anibridge-check.timer; fi
+  check "spudbox-media reads the Radarr and Sonarr queues" sudo spudbox-media queue
+  if has claude-code; then
+    check "request-media skill installed for Claude" test -f "$CLAUDE_SKILLS_DIR/request-media/SKILL.md"
+  fi
   if has auto-reboot; then
     # Both take effect at the next boot; a reboot by spudbox-auto-update
     # relies on them to come back on the old system if the new one fails.

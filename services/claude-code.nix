@@ -25,7 +25,17 @@ lib.mkIf cfg.enable {
 
   environment.localBinInPath = true;
 
-  systemd.tmpfiles.rules = [ "d ${workDir} 0755 ${user} users -" ];
+  # For test.sh.
+  environment.etc."spudbox/env".text = lib.toShellVar "CLAUDE_SKILLS_DIR" "${home}/.claude/skills";
+
+  systemd.tmpfiles.rules = [
+    "d ${workDir} 0755 ${user} users -"
+    # Skills for every session, wherever it starts: request-media (asking
+    # for movies and shows). "-" modes leave existing directories alone.
+    "d ${home}/.claude - ${user} users -"
+    "d ${home}/.claude/skills - ${user} users -"
+    "L+ ${home}/.claude/skills/request-media - - - - ${../.claude/skills/request-media}"
+  ];
 
   systemd.services.claude-remote-control = {
     description = "Claude Code Remote Control server";

@@ -113,6 +113,7 @@ in
     ./services/servarr/radarr.nix
     ./services/servarr/bazarr.nix
     ./services/servarr/jellyseerr.nix
+    ./services/servarr/spudbox-media.nix
     ./services/audiobookshelf.nix
     ./services/backup.nix
     ./services/drive-check.nix

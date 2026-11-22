@@ -270,6 +270,14 @@ cd ~/workspace && claude remote-control   # accept the prompts once, then Ctrl+C
 sudo systemctl start claude-remote-control
 ```
 
+Every session there has the `request-media` skill: ask it "can you get Dune?"
+or "download season 2 of The Bear" and it finds the title, requests it
+through Jellyseerr (or, for something Radarr/Sonarr already have, has them
+search for it), and can tell you later whether it's downloading or in Plex.
+It uses `spudbox-media`, which works by hand too (`spudbox-media search
+dune`, `request movie <id>`, `status`, `queue`; `DRY_RUN=1` shows what a
+request would change).
+
 If that user is a superuser, Claude sessions on the server have root.
 
 ## Settings reference
