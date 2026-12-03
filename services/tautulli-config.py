@@ -86,8 +86,18 @@ def read_file(path):
 
 def get_plex_identity():
     url = f"http://127.0.0.1:{PLEX_PORT}/identity"
-    # A fixed http://127.0.0.1 URL to the local Plex, not user input
-    response = urlopen(url, timeout=30)  # noqa: S310
+    # A switch that restarts Plex can run this while Plex is still starting
+    # (being ordered after plex-config doesn't help when that unit is
+    # unchanged), so retry for up to two minutes.
+    for attempt in range(24):
+        try:
+            # A fixed http://127.0.0.1 URL to the local Plex, not user input
+            response = urlopen(url, timeout=30)  # noqa: S310
+            break
+        except OSError:
+            if attempt == 23:
+                raise
+            time.sleep(5)
     tree = ElementTree.parse(response)  # noqa: S314
     root = tree.getroot()
     return {

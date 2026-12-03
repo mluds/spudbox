@@ -128,9 +128,13 @@ let
 
       echo "Configuring Plex settings..."
       api POST settings/plex -d ${json plexSettings} >/dev/null
-      # Enable all libraries for scanning
-      LIB_IDS=$(api GET "settings/plex/library?sync=true" | jq -r '[.[].id] | join(",")')
-      api GET "settings/plex/library?sync=true&enable=$LIB_IDS" >/dev/null
+      # Sync the library list from Plex and enable every library for scanning
+      # (seerr >= 3.5; it rejects the old `library?sync=true&enable=` query).
+      api POST settings/plex/library/sync \
+        | jq -r '.[] | select(.enabled | not) | .id' \
+        | while read -r id; do
+            api PUT "settings/plex/library/$id" -d '{"enabled": true}' >/dev/null
+          done
       # Run recently added scan once daily instead of every 5 minutes
       # to avoid waking the HDD with constant Plex API queries
       api POST settings/jobs/plex-recently-added-scan/schedule \

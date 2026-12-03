@@ -138,11 +138,23 @@ Seen on the 25.11→26.05 and 26.05→26.11 upgrades:
   (`bootctl set-oneshot`/`set-default`). 26.11 renamed the entries from
   `nixos-generation-<n>.conf` to `nixos-<content hash>.conf`; entries are now
   found by their `init=`. Read the release notes' boot-loader items.
-- **Major app versions** (26.11: Sonarr 4→5, Radarr 6→7, Homepage 1→2)
-  migrate their databases one way on first start: a system rollback alone
-  then leaves the old app on a newer database. Back up (`sudo systemctl
-  start restic-backups-local`) just before the deploy; undoing it is a
-  rollback plus `sudo spudbox-restore`.
+- **Major app versions** (26.11: Sonarr 4→5, Radarr 6→7, Homepage 1→2,
+  seerr 3.2→3.5) change the APIs the `*-config` units call. Sonarr 5 and
+  Radarr 7 reject an indexer or download client without `priority`, and
+  Sonarr 5 a partial `config/mediamanagement` PUT (GET, merge, PUT); seerr
+  3.5 rejects unknown query parameters (its OpenAPI spec is in the package,
+  `share/seerr-api.yml`). A POST the script treats as "may already exist"
+  hides these on a live server: the VM test (a fresh install) finds them.
+  To iterate faster, run the new app from the store in a scratch dir
+  (`Sonarr -nobrowser -data=/tmp/x` with a `config.xml` holding a port and
+  `ApiKey`) and replay the calls. They also migrate their databases one
+  way: a system rollback alone then leaves the old app on a newer
+  database. Back up (`sudo systemctl start restic-backups-local`) just
+  before the deploy; undoing it is a rollback plus `sudo spudbox-restore`.
+- **Setup units racing a restart**: a jump restarts nearly every app in one
+  switch, and a unit ordered after an *unchanged* unit (`tautulli-config`
+  after `plex-config`) isn't held back by it. A setup unit that talks to
+  another app must wait or retry for it itself.
 - **Deprecation warnings** (`evaluation warning: ... renamed`) are non-fatal,
   but fix them in the same change (26.11: `services.avahi.*` moved under
   `services.avahi.settings`); check the generated config file is unchanged.
