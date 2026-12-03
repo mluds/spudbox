@@ -151,6 +151,11 @@ Seen on the 25.11→26.05 and 26.05→26.11 upgrades:
   way: a system rollback alone then leaves the old app on a newer
   database. Back up (`sudo systemctl start restic-backups-local`) just
   before the deploy; undoing it is a rollback plus `sudo spudbox-restore`.
+- **Homepage's YAML**: Homepage inserts each `HOMEPAGE_FILE_*` file into
+  `services.yaml` as-is; since Homepage 2 (js-yaml 5) a trailing newline in
+  one makes the whole file fail to load, and the dashboard shows no cards.
+  Files homepage reads must not end in a newline (`jq -j`, `printf %s`).
+  `spudbox-test`'s "homepage service cards" catches it.
 - **Setup units racing a restart**: a jump restarts nearly every app in one
   switch, and a unit ordered after an *unchanged* unit (`tautulli-config`
   after `plex-config`) isn't held back by it. A setup unit that talks to

@@ -153,6 +153,10 @@ deployed module revision is a commit.
    owner: tell them. Fix it in the module and deploy again (setup units
    re-run when they change), rather than rolling back.
 5. Wait for the apps, then `spudbox-test`: `N passed, 0 failed` is the bar.
+6. Look at each app's journal since the deploy for errors
+   (`journalctl --since <deploy time> -p warning -u homepage-dashboard -u seerr ...`)
+   and open the dashboard: a check that only sees an HTTP 200 passes a page
+   that loaded no content. Add a test for anything that got through.
 
 To undo: `sudo nixos-rebuild switch --rollback`, then `sudo
 spudbox-restore` (the snapshot from 7.2) for the migrated databases.
@@ -211,4 +215,7 @@ The fixes themselves are in `CLAUDE.md`; this is where the time went.
   scratch Sonarr 5 / Radarr 7 found the rest in minutes. The first real
   deploy then failed `jellyseerr-config` (seerr 3.5 API, needs Plex, so not
   in the VM) and `tautulli-config` (raced Plex's restart). FUSE becoming
-  opt-in didn't affect mergerfs (mounted by root from fstab).
+  opt-in didn't affect mergerfs (mounted by root from fstab). The owner
+  then found the dashboard empty: `spudbox-test` passed 265/265 while
+  Homepage 2 couldn't load `services.yaml` (a key file's trailing newline;
+  it now checks the cards). Its journal had said so since the deploy.
