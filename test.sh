@@ -218,6 +218,11 @@ test_http() {
   check_http "http://localhost:$JELLYSEERR_PORT/api/v1/settings/public" "200" "jellyseerr"
   check_http "http://localhost:$AUDIOBOOKSHELF_PORT/healthcheck" "200" "audiobookshelf"
   check_http "http://localhost:$HOMEPAGE_PORT" "200" "homepage"
+  # The page answers 200 even when services.yaml doesn't load (it then shows
+  # no cards): compare the cards it serves with the ones configured.
+  check_eq "homepage service cards" \
+    "$(http_get "http://localhost:$HOMEPAGE_PORT/api/services" | jq -r '[.[].services[].name] | join(" ")')" \
+    "${HOMEPAGE_SERVICES[*]}"
   if has homebridge; then check_http "http://localhost:$HOMEBRIDGE_PORT/api/auth/settings" "200" "homebridge"; fi
   check_http "http://localhost:$CADDY_ADMIN_PORT/config/" "200" "caddy-admin"
 }

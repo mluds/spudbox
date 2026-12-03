@@ -73,6 +73,7 @@ let
     name = "jellyseerr-config";
     runtimeInputs = with pkgs; [
       curl
+      diffutils
       jq
       helpers
     ];
@@ -124,7 +125,15 @@ let
       printf 'X-Api-Key: %s\n' "$(jq -r '.main.apiKey' ${settingsFile})" > "$TMP/key"
       echo "Exporting API key..."
       mkdir -p ${secretsDir}/jellyseerr
-      jq -r '.main.apiKey' ${settingsFile} > ${secretsDir}/jellyseerr/api-key
+      # No trailing newline: homepage inserts this file into services.yaml
+      # as-is, and since homepage 2 (js-yaml 5) the newline breaks the YAML.
+      # Homepage reads a copy made when it starts, so restart it on a change
+      # (without waiting: it's ordered after this unit).
+      jq -j '.main.apiKey' ${settingsFile} > "$TMP/api-key"
+      if ! cmp -s "$TMP/api-key" ${secretsDir}/jellyseerr/api-key; then
+        cp "$TMP/api-key" ${secretsDir}/jellyseerr/api-key
+        systemctl --no-block try-restart homepage-dashboard.service
+      fi
 
       echo "Configuring Plex settings..."
       api POST settings/plex -d ${json plexSettings} >/dev/null
