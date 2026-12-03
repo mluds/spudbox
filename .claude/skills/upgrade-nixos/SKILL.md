@@ -185,9 +185,13 @@ version stays. With `autoUpdate.reboot` on, the 04:30 run reboots by
 itself once Plex is idle (also when it finds nothing new to deploy), with
 a one-shot boot entry so a bad boot falls back; check the next morning:
 `journalctl -u spudbox-auto-update -u spudbox-reboot-check -b -1 -b 0`,
-`uname -r`, `systemctl --failed`. Without it, ask the person and reboot by
-hand, then `spudbox-test`. A Claude session running on the server ends
-with the reboot, so do it last.
+`uname -r`, `systemctl --failed`. To reboot sooner the same way, start it
+by hand: `sudo systemctl start --no-block spudbox-auto-update` (it finds
+nothing to deploy and reboots). Without `autoUpdate.reboot`, ask the person
+and reboot by hand, then `spudbox-test`. A Claude session running on the
+server ends with the reboot, so do it last (schedule yourself a message
+to check afterwards). Only 5 boot entries are kept: after five deploys the
+pre-upgrade system has none, so this reboot has no fallback to it.
 
 Remove the worktrees and scratch dirs.
 
@@ -219,3 +223,6 @@ The fixes themselves are in `CLAUDE.md`; this is where the time went.
   then found the dashboard empty: `spudbox-test` passed 265/265 while
   Homepage 2 couldn't load `services.yaml` (a key file's trailing newline;
   it now checks the cards). Its journal had said so since the deploy.
+  The reboot (auto-update job started by hand) came back fine, 266/266,
+  but with no fallback entry: seven deploys that day had pushed the 26.05
+  entry out of systemd-boot's five.
