@@ -140,7 +140,7 @@ everything spudbox pins: nixpkgs within its NixOS release (security fixes
 and updates for every app it packages, and the kernel), Plex (ahead of
 NixOS's own package), Caddy's Cloudflare plugin and Homebridge. `main` moves
 to the updates only once the usual checks pass, including the VM test. Moving
-to the next NixOS release (e.g. 26.05 to 26.11) stays a deliberate, manual
+to the next NixOS release (e.g. 26.11 to 27.05) stays a deliberate, manual
 step.
 
 To have your server follow by itself:

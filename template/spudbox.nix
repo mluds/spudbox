@@ -79,5 +79,5 @@ _:
   time.timeZone = "America/New_York";
   # The NixOS release this machine was first installed with. Set it once and
   # never bump it: it gates data migrations in some services.
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 }

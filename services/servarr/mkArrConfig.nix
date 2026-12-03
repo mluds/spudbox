@@ -15,7 +15,7 @@
   rootFolder, # { name, path }
   sabCategory, # SABnzbd category for its downloads
   indexerFields, # extra Newznab fields for every indexer (categories, ...)
-  priority ? null, # indexer and download client priority, if not the app's default
+  priority ? null, # indexer and download client priority, if not the app's default (1-50)
   qualityProfile, # PUT to /qualityprofile/1
   # Adding existing folders found on disk:
   lookupPath, # e.g. "movie/lookup"
@@ -31,10 +31,14 @@ let
   inherit (import ./qualityDefinitions.nix) qualitySettings;
   setConfigXml = import ./set-config-xml.nix { inherit pkgs; };
   json = value: lib.escapeShellArg (builtins.toJSON value);
-  withPriority = attrs: attrs // lib.optionalAttrs (priority != null) { inherit priority; };
+  # Sonarr 5 and Radarr 7 reject a missing priority (read as 0); `default` is
+  # the app's own default for that kind.
+  withPriority =
+    default: attrs: attrs // { priority = if priority != null then priority else default; };
   field = name: value: { inherit name value; };
 
-  # Radarr's field names, sent to both apps.
+  # Radarr's field names, merged into either app's current settings (Sonarr 5
+  # fails on a PUT that leaves its own fields out, and ignores Radarr's).
   mediaManagement = {
     id = 1;
     autoUnmonitorPreviouslyDownloadedMovies = false;
@@ -66,7 +70,7 @@ let
   # secret files at runtime (with_key).
   newznab =
     indexer:
-    withPriority {
+    withPriority 25 {
       inherit (indexer) name;
       implementationName = "Newznab";
       implementation = "Newznab";
@@ -110,7 +114,7 @@ let
       ];
     };
 
-  downloadClient = withPriority {
+  downloadClient = withPriority 1 {
     name = "SABnzbd";
     enable = true;
     protocol = "usenet";
@@ -202,8 +206,9 @@ let
         || echo "Root folder may already exist"
 
       echo "Configuring media management settings..."
-      api PUT config/mediamanagement/1 -d ${json mediaManagement} >/dev/null \
-        || echo "Media management may already be configured"
+      api GET config/mediamanagement \
+        | jq --argjson ours ${json mediaManagement} '. * $ours' \
+        | api PUT config/mediamanagement/1 -d @- >/dev/null
 
       ${lib.concatMapStrings (indexer: ''
         echo "Configuring ${indexer.name}..."

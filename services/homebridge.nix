@@ -171,11 +171,13 @@ lib.mkIf cfg.homebridge.enable {
 
   services.avahi = {
     enable = true;
-    reflector = true;
     nssmdns4 = true;
-    publish = {
-      enable = true;
-      addresses = true;
+    settings = {
+      reflector.enable-reflector = true;
+      publish = {
+        disable-publishing = false;
+        publish-addresses = true;
+      };
     };
   };
 

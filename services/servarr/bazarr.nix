@@ -80,10 +80,11 @@ in
     user = "bazarr";
     group = "media";
     openFirewall = false;
-    listenPort = bazarrPort;
+    settings.general.port = bazarrPort;
   };
 
-  systemd.services.bazarr.serviceConfig = import ../hardening.nix;
+  # No ../hardening.nix here: since NixOS 26.11 the bazarr module sandboxes
+  # the service itself, more strictly (PrivateUsers, a syscall filter).
 
   systemd.services.bazarr-config = {
     description = "Bazarr Configuration Updater";

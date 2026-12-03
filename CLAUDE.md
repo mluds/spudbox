@@ -106,21 +106,16 @@ Commit only on a green lint and test run.
 
 Everything from `nixpkgs` moves together with this repo's `nixpkgs` input;
 instances follow it. Within the channel that's automatic (below); a channel
-jump is by hand:
-
-1. Bump the channel in `flake.nix` (e.g. `nixos-26.05` → `nixos-26.11`) and
-   `nix flake update` (on any machine with Nix).
-2. Build against an instance and deploy with `SPUDBOX_SRC` (above); work
-   through failures (below).
-3. Never change `system.stateVersion` here: it's per instance, set once at
-   install. Modules that gate migrations on it (seerr's config dir) are
-   pinned to one path in `services/servarr/jellyseerr.nix`.
-4. Commit and push; instances run `./deploy.sh update` (or their
-   `update-lock` workflow picks it up).
+jump is by hand, with the `/upgrade-nixos` skill
+(`.claude/skills/upgrade-nixos/SKILL.md`). Never change an instance's
+`system.stateVersion`: it's set once at install. Modules that gate
+migrations on it (seerr's config dir) are pinned to one path in
+`services/servarr/jellyseerr.nix`. The template's is the release new
+installs start on.
 
 ### Things that commonly break on a channel jump
 
-All seen on the 25.11→26.05 upgrade:
+Seen on the 25.11→26.05 and 26.05→26.11 upgrades:
 
 - **Caddy vendor-hash mismatch**: `services/caddy.json` pins the
   `withPlugins` build `hash`. When Caddy core moves, the build fails with
@@ -134,7 +129,23 @@ All seen on the 25.11→26.05 upgrade:
   option, `systemd.services.X` overrides, `after`/`wants`, `systemctl` calls
   in `services/**` (and `services/backup.nix`'s stop list), and `test.sh`.
   `grep -rn "X\.service\|services\.X\|systemctl.*X" .`
-- **Deprecation warnings** are non-fatal; fix opportunistically.
+- **Upstream module gains its own sandboxing**: `conflicting definition
+  values` for a `serviceConfig` hardening key (26.11: bazarr's `PrivateTmp`)
+  where we merge `services/hardening.nix`. If upstream's settings are a
+  superset of ours (`test.sh` checks `NoNewPrivileges` and `ProtectProc`),
+  drop our import for that unit.
+- **Boot-loader changes**: `services/auto-update.nix` drives systemd-boot
+  (`bootctl set-oneshot`/`set-default`). 26.11 renamed the entries from
+  `nixos-generation-<n>.conf` to `nixos-<content hash>.conf`; entries are now
+  found by their `init=`. Read the release notes' boot-loader items.
+- **Major app versions** (26.11: Sonarr 4→5, Radarr 6→7, Homepage 1→2)
+  migrate their databases one way on first start: a system rollback alone
+  then leaves the old app on a newer database. Back up (`sudo systemctl
+  start restic-backups-local`) just before the deploy; undoing it is a
+  rollback plus `sudo spudbox-restore`.
+- **Deprecation warnings** (`evaluation warning: ... renamed`) are non-fatal,
+  but fix them in the same change (26.11: `services.avahi.*` moved under
+  `services.avahi.settings`); check the generated config file is unchanged.
 
 ### Pinned versions (automatic)
 

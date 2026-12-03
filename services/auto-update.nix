@@ -92,24 +92,17 @@ let
       # What only a reboot brings in.
       boot_parts() { readlink -f "$1/kernel" "$1/kernel-modules" "$1/initrd"; }
       linux_version() { ls "$1/kernel-modules/lib/modules"; }
-      # The newest generation of the system profile that is system $1, if any.
-      generation_of() {
-        local link n found=""
-        for link in /nix/var/nix/profiles/system-*-link; do
-          [ "$(readlink -f "$link")" = "$1" ] || continue
-          n=''${link##*/system-}
-          n=''${n%-link}
-          if [ -z "$found" ] || [ "$n" -gt "$found" ]; then found=$n; fi
-        done
-        echo "$found"
-      }
-      has_boot_entry() {
-        [ -n "$1" ] && bootctl list --json=short | jq -e --arg id "nixos-generation-$1.conf" 'any(.[]; .id == $id)' > /dev/null
+      # The id of the newest boot entry that boots system $1, if any. Matched
+      # on the entry's init= rather than its file name: since NixOS 26.11
+      # entries are nixos-<content hash>.conf, not nixos-generation-<n>.conf.
+      entry_of() {
+        bootctl list --json=short | jq -r --arg init "init=$1/init" \
+          'first(.[] | select((.cmdline // "") | split(" ") | index($init)) | .id) // empty'
       }
 
       # Reboot onto the current system if its kernel isn't the running one.
       reboot_if_due() {
-        local target booted kernel version new_gen old_gen
+        local target booted kernel version new_entry old_entry
         target=$(readlink -f /run/current-system)
         booted=$(readlink -f /run/booted-system)
         [ "$(boot_parts "$booted")" != "$(boot_parts "$target")" ] || return 0
@@ -126,13 +119,13 @@ let
         printf '%s\n' "$target" "$booted" > "$state/reboot"
       ${lib.optionalString systemdBoot ''
         # Boot the new system once; until it passes, the old one stays the default.
-        new_gen=$(generation_of "$target")
-        old_gen=$(generation_of "$booted")
-        if has_boot_entry "$new_gen" && has_boot_entry "$old_gen"; then
-          bootctl set-default "nixos-generation-$old_gen.conf"
-          bootctl set-oneshot "nixos-generation-$new_gen.conf"
+        new_entry=$(entry_of "$target")
+        old_entry=$(entry_of "$booted")
+        if [ -n "$new_entry" ] && [ -n "$old_entry" ]; then
+          bootctl set-default "$old_entry"
+          bootctl set-oneshot "$new_entry"
         else
-          echo "No boot entry for generation ''${old_gen:-?} (running) or ''${new_gen:-?} (new): if Linux $version doesn't boot, the server won't come back by itself."
+          echo "No boot entry for the running system (''${old_entry:-none}) or the new one (''${new_entry:-none}): if Linux $version doesn't boot, the server won't come back by itself."
         fi
       ''}
         echo "Rebooting onto Linux $version (running $(uname -r)); spudbox-reboot-check tests it after the boot."
