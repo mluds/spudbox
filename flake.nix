@@ -121,6 +121,7 @@
                   subtitleProviders = [
                     "opensubtitlescom"
                     "assrt"
+                    "animetosho_xyz"
                   ];
                   storageDrives = [
                     {

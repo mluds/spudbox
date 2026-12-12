@@ -61,6 +61,12 @@ new_config["auth"]["password"] = hashlib.md5(  # noqa: S324
 ).hexdigest()
 if "assrt" in new_config:
     new_config["assrt"]["token"] = read_secret("assrt/api-token")
+# AnimeTosho finds subtitles by AniDB episode ID, which Bazarr looks up with
+# an AniDB HTTP API client (a name and version registered on anidb.net, all
+# lowercase; there is no key).
+if "anidb" in new_config:
+    new_config["anidb"]["api_client"] = read_secret("anidb/client")
+    new_config["anidb"]["api_client_ver"] = int(read_secret("anidb/client-version"))
 
 wait_for_file(CONFIG_PATH)
 wait_for_file(DB_PATH)

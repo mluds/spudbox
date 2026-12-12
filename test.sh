@@ -310,6 +310,9 @@ test_integrations() {
   for provider in "${SUBTITLE_PROVIDERS[@]}"; do
     check_json "bazarr $provider provider" ".general.enabled_providers | index(\"$provider\")" bazarr system/settings
   done
+  if [[ " ${SUBTITLE_PROVIDERS[*]} " == *" animetosho_xyz "* ]]; then
+    check_json "bazarr anidb client" '.anidb.api_client != ""' bazarr system/settings
+  fi
   check_json "bazarr -> radarr/sonarr" '.data' bazarr system/health
   check_json "bazarr skips file hashing" '.general.skip_hashing' bazarr system/settings
 

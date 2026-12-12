@@ -71,6 +71,9 @@ let
       // lib.optionalAttrs (lib.elem "assrt" cfg.subtitleProviders) {
         assrt = { };
       }
+      // lib.optionalAttrs (lib.elem "animetosho_xyz" cfg.subtitleProviders) {
+        anidb = { }; # client name and version: bazarr-config, from secrets
+      }
     )
   );
 in

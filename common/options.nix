@@ -151,12 +151,16 @@ in
         types.enum [
           "opensubtitlescom"
           "assrt"
+          "animetosho_xyz"
         ]
       );
       default = [ ];
       description = ''
         Bazarr subtitle providers. opensubtitlescom needs
-        secrets/opensubtitles/{username,password}; assrt needs secrets/assrt/api-token.
+        secrets/opensubtitles/{username,password}; assrt needs secrets/assrt/api-token;
+        animetosho_xyz (anime: the subtitle tracks of fansub and Blu-ray
+        releases) needs an AniDB HTTP API client, its name in
+        secrets/anidb/client and its version in secrets/anidb/client-version.
       '';
     };
 

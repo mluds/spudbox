@@ -56,6 +56,10 @@ let
       "opensubtitles/password"
     ]
     ++ lib.optional (lib.elem "assrt" cfg.subtitleProviders) "assrt/api-token"
+    ++ lib.optionals (lib.elem "animetosho_xyz" cfg.subtitleProviders) [
+      "anidb/client"
+      "anidb/client-version"
+    ]
     ++ lib.optionals cfg.pushover.enable [
       "pushover/app-token"
       "pushover/user-key"
