@@ -17,6 +17,7 @@
   indexerFields, # extra Newznab fields for every indexer (categories, ...)
   priority ? null, # indexer and download client priority, if not the app's default (1-50)
   qualityProfile, # PUT to /qualityprofile/1
+  naming ? { }, # merged into config/naming (folder and file name formats)
   # Adding existing folders found on disk:
   lookupPath, # e.g. "movie/lookup"
   addPath, # e.g. "movie"
@@ -210,11 +211,21 @@ let
         | jq --argjson ours ${json mediaManagement} '. * $ours' \
         | api PUT config/mediamanagement/1 -d @- >/dev/null
 
-      ${lib.concatMapStrings (indexer: ''
-        echo "Configuring ${indexer.name}..."
-        with_key ${json (newznab indexer)} ${indexer.apiKeySecret} | api POST indexer -d @- >/dev/null \
-          || echo "${indexer.name} may already be configured"
-      '') indexers}
+      ${
+        lib.optionalString (naming != { }) ''
+          echo "Configuring naming..."
+          api GET config/naming \
+            | jq --argjson ours ${json naming} '. * $ours' \
+            | api PUT config/naming/1 -d @- >/dev/null
+
+        ''
+      }${
+        lib.concatMapStrings (indexer: ''
+          echo "Configuring ${indexer.name}..."
+          with_key ${json (newznab indexer)} ${indexer.apiKeySecret} | api POST indexer -d @- >/dev/null \
+            || echo "${indexer.name} may already be configured"
+        '') indexers
+      }
       echo "Configuring SABnzbd..."
       with_key ${json downloadClient} sabnzbd/api-key | api POST downloadclient -d @- >/dev/null \
         || echo "SABnzbd may already be configured"

@@ -286,6 +286,8 @@ test_integrations() {
   # No disk rescan after the scheduled metadata refresh (manual refresh only)
   check_json "radarr rescans only on demand" '.rescanAfterRefresh == "afterManual"' radarr config/mediamanagement
   check_json "sonarr rescans only on demand" '.rescanAfterRefresh == "afterManual"' sonarr config/mediamanagement
+  # Show folders carry the TVDB ID, so Plex matches them exactly
+  check_json "sonarr folders name the TVDB ID" '.seriesFolderFormat | contains("{tvdb-{TvdbId}}")' sonarr config/naming
   check_json "radarr root folder" '.[0].path | test("movies")' radarr rootfolder
   check_json "sonarr root folder" '.[0].path | test("tv")' sonarr rootfolder
 
