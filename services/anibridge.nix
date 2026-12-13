@@ -260,6 +260,11 @@ lib.mkIf cfg.anibridge.enable {
       # Host network: it reaches Plex on loopback, and its UI listens on
       # 127.0.0.1 only (Caddy serves it at anibridge.<domain>).
       extraOptions = [ "--network=host" ];
+      # The attached `docker run` already logs to docker-anibridge.service.
+      # Docker's journald driver logged every line a second time under
+      # docker.service, at priority err for stderr, where AniBridge writes
+      # all its logging (~8,000 lines a day in `journalctl -p err`).
+      log-driver = "none";
       volumes = [ "${dataDir}:/config" ];
       environment = {
         UMASK = "077";

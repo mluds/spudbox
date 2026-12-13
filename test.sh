@@ -173,7 +173,10 @@ test_services() {
   for u in "${ALERT_UNITS[@]}"; do
     check_oneshot "$u.service"
   done
-  if has media-fixup; then check_oneshot media-fixup.service; fi
+  if has media-fixup; then
+    check_oneshot media-fixup.service
+    check_service media-unreadable.path
+  fi
   # Setup oneshots stay active, so a switch doesn't re-run unchanged ones
   for u in "${SETUP_UNITS[@]}"; do
     check "$u stays active" systemctl is-active --quiet "$u.service"
@@ -308,6 +311,12 @@ test_integrations() {
     check_json "$app download cleanup enabled" \
       '.[0].removeCompletedDownloads and .[0].removeFailedDownloads' "$app" downloadclient
   done
+  # A size floor turns away fake releases (qualityDefinitions.nix). Sonarr 5
+  # keeps sizes on the profile's qualities, Radarr on its quality definitions.
+  check_json "radarr quality minimum sizes set" 'all(.[]; .minSize >= 1)' radarr qualitydefinition
+  check_json "sonarr quality minimum sizes set" \
+    '[.items[] | if .items == [] then . else .items[] end | .minSize] | all(. != null and . >= 1)' \
+    sonarr qualityprofile/1
   # No disk rescan after the scheduled metadata refresh (manual refresh only)
   check_json "radarr rescans only on demand" '.rescanAfterRefresh == "afterManual"' radarr config/mediamanagement
   check_json "sonarr rescans only on demand" '.rescanAfterRefresh == "afterManual"' sonarr config/mediamanagement
@@ -444,6 +453,9 @@ test_docker() {
     # The image's /init drops to PUID: AniBridge itself never runs as root
     check_eq "anibridge runs as the anibridge user" \
       "$(sudo docker top anibridge -eo pid,uid,args 2>/dev/null | awk '/main.py/ {print $2}' | sort -u)" "$(id -u anibridge 2>/dev/null || echo 'no anibridge user')"
+    # Its logs go to docker-anibridge.service only, not again at priority err
+    check_eq "anibridge logged once (log driver)" \
+      "$(sudo docker inspect anibridge --format '{{.HostConfig.LogConfig.Type}}' 2>/dev/null)" none
   fi
 }
 

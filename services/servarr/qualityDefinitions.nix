@@ -41,13 +41,15 @@ let
       modifier
       ;
   };
-in
-{
-  # Per-quality size limits (MB per minute), shared by Sonarr and Radarr.
+  # Per-quality size limits (MB per minute). Radarr keeps them on its quality
+  # definitions; Sonarr 5 on each quality of a profile (withSizes).
+  # The 1 MB/min floor (120 MB for a two-hour film, far below any real
+  # encode) turns away fake releases: placeholder files of a few hundred KB
+  # under a real-looking name.
   qualitySettings =
     sized
       {
-        minSize = 0;
+        minSize = 1;
         preferredSize = 95;
         maxSize = 100;
       }
@@ -77,7 +79,7 @@ in
     //
       sized
         {
-          minSize = 0;
+          minSize = 1;
           preferredSize = 150;
           maxSize = 200;
         }
@@ -95,6 +97,18 @@ in
           "Raw-HD"
         ];
 
+  # Sonarr 5: the sizes go on each quality in the profile (its quality
+  # definitions no longer have them).
+  withSizes =
+    item:
+    if item.items == [ ] then
+      item // qualitySettings.${item.quality.name} or { }
+    else
+      item // { items = map withSizes item.items; };
+in
+{
+  inherit qualitySettings;
+
   # Sonarr profile 1 ("Any").
   sonarrQualityProfile = {
     id = 1;
@@ -105,7 +119,7 @@ in
     cutoffFormatScore = 0;
     minUpgradeFormatScore = 1;
     formatItems = [ ];
-    items = [
+    items = map withSizes [
       (blocked (tv 0 "Unknown" "unknown" 0))
       (allowed (tv 1 "SDTV" "television" 480))
       (group 1000 "WEB 480p" [

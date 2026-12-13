@@ -238,9 +238,10 @@ let
       fi
 
       echo "Updating quality definitions..."
+      # Radarr's sizes; Sonarr 5's definitions have none (they're in its profile).
       api GET qualitydefinition \
         | jq -c --argjson settings ${json qualitySettings} \
-          '.[] | select($settings[.quality.name]) | . * $settings[.quality.name]' \
+          '.[] | select(has("minSize") and $settings[.quality.name]) | . * $settings[.quality.name]' \
         | while read -r def; do
             id=$(jq -r '.id' <<< "$def")
             echo "Updating $id..."

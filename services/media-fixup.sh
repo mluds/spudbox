@@ -8,6 +8,11 @@
 #     Apple TV or fail to play there: strip the DV layer losslessly, leaving
 #     the HDR10 base untouched. DV-capable TVs then show HDR10.
 #   - SRT tracks carrying <font size=...> tags render tiny in Plex: strip them.
+#   - A file ffprobe can't read at all (a fake release: a few hundred KB of
+#     junk under a real-looking name) is listed in $STATE_DIR/unreadable,
+#     which media-unreadable.service reports. This run still succeeds:
+#     spudbox-test counts a failed media-fixup, and that would roll back the
+#     nightly update.
 # Each rewrite is verified (duration, stream count, tags) before it replaces
 # the original. Afterwards Sonarr/Radarr rescan and Plex refreshes the folder.
 #
@@ -221,6 +226,12 @@ process() {
   local profile changed=0
   FILE=$1
   [ -f "$FILE" ] || return 0
+  if [ -z "$(duration "$FILE")" ]; then
+    echo "$FILE"
+    echo "  Not a readable video: a fake or broken download"
+    echo "$FILE" >> "$STATE_DIR/unreadable"
+    return 0
+  fi
   echo "$FILE" > "$RUN/current" # printed only once there's something to do
   profile=$(dv_profile "$FILE")
   if [ "$profile" = 5 ]; then

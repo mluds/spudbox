@@ -137,6 +137,26 @@ lib.mkIf cfg.mediaFixup.enable {
       };
     };
 
+    # media-fixup lists files ffprobe can't read (fake releases); this
+    # logs them and, with Pushover, sends them as an alert. Only the list
+    # changes hands: media-fixup itself can't start units.
+    paths.media-unreadable = {
+      wantedBy = [ "paths.target" ];
+      pathConfig.PathExists = "${stateDir}/unreadable";
+    };
+    services.media-unreadable = {
+      description = "Report video files that aren't readable videos";
+      serviceConfig.Type = "oneshot";
+      script = ''
+        echo "Not readable videos (likely fake downloads); delete them in Sonarr/Radarr:"
+        sort -u ${stateDir}/unreadable
+        rm -f ${stateDir}/unreadable
+      ''
+      + lib.optionalString cfg.pushover.enable ''
+        systemctl start --no-block notify-failure@media-unreadable.service
+      '';
+    };
+
     timers.media-fixup = {
       wantedBy = [ "timers.target" ];
       timerConfig = {
