@@ -25,8 +25,10 @@ EOF
   exit 2
 }
 
+# sudo resets the environment: DRY_RUN goes through env, or a dry run would
+# make real requests.
 if [ "$(id -u)" -ne 0 ]; then
-  exec /run/wrappers/bin/sudo "$0" "$@"
+  exec /run/wrappers/bin/sudo "$(command -v env)" DRY_RUN="${DRY_RUN:-}" "$0" "$@"
 fi
 
 # API keys go to curl as header files, never on the command line.
@@ -370,7 +372,7 @@ cmd_rescan() {
   type=$([ "$1" = movie ] && echo movie || echo show)
   for key in $(plex_sections "$type"); do
     if get plex "/library/sections" | jq -e --arg k "$key" --arg p "$path" \
-      '.MediaContainer.Directory[] | select(.key == $k) | any(.Location[]; ($p | startswith(.path)))' > /dev/null; then
+      '.MediaContainer.Directory[] | select(.key == $k) | any(.Location[]; .path as $l | $p | startswith($l))' > /dev/null; then
       send GET plex "/library/sections/$key/refresh?path=$(uri "$path")" > /dev/null
       echo "Plex is scanning $path; it should show up within a minute or two."
       return

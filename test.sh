@@ -188,6 +188,14 @@ test_services() {
   if has auto-update; then check_service spudbox-auto-update.timer; fi
   if has anibridge; then check_service anibridge-check.timer; fi
   check "spudbox-media reads the Radarr and Sonarr queues" sudo spudbox-media queue
+  # Its sudo re-exec once dropped DRY_RUN, so a dry run made real requests.
+  # The probe is a rescan (harmless if it does run): it must stay a dry run.
+  local tmdb
+  tmdb=$(radarr movie | jq -r '[.[] | select(.hasFile)][0].tmdbId // empty')
+  if [ -n "$tmdb" ]; then
+    check "spudbox-media DRY_RUN=1 changes nothing (rescan movie $tmdb)" grep -q '^DRY RUN: GET plex /library/sections/' \
+      <<< "$(DRY_RUN=1 spudbox-media rescan movie "$tmdb" 2>&1)"
+  fi
   if has claude-code; then
     check "request-media skill installed for Claude" test -f "$CLAUDE_SKILLS_DIR/request-media/SKILL.md"
   fi
