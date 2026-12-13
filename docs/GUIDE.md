@@ -158,14 +158,19 @@ It needs an AniList access token, in `secrets/anilist/token`:
    `eyJ`. (The client's 40-character secret is not the token.)
 3. `./deploy.sh secret anilist/token`, paste it, and deploy.
 
-The token lasts a year. `anibridge-token-check` checks it daily and, with
-Pushover, alerts when it stops working or has less than 30 days left; get a
-new one the same way.
+The token lasts a year. `anibridge-check` checks it every morning and,
+with Pushover, alerts when it stops working or has less than 30 days left;
+get a new one the same way. (A token written straight into
+`/var/lib/secrets` on the server, not deployed, is picked up with `sudo
+systemctl restart anibridge-config`, or by the next morning's check.) The
+same check restarts AniBridge if its sync isn't running (say AniList was
+down when it started) and alerts if that doesn't help.
 
 If your AniList already has history, try `anibridge.dryRun = true` first:
 AniBridge then only logs what it would change (`journalctl -u
 docker-anibridge`). Settings come from spudbox: changes made in AniBridge's
-own settings page are replaced on the next deploy or reboot.
+own settings page are replaced whenever `anibridge-config` runs again (each
+boot, a deploy that changes it or a secret, a restore).
 
 ## Staying up to date
 

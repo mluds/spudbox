@@ -186,7 +186,7 @@ test_services() {
   if has hdd-spindown; then check_service check-drive-status.timer; fi
   if has media-fixup; then check_service media-fixup.timer; fi
   if has auto-update; then check_service spudbox-auto-update.timer; fi
-  if has anibridge; then check_service anibridge-token-check.timer; fi
+  if has anibridge; then check_service anibridge-check.timer; fi
   if has auto-reboot; then
     # Both take effect at the next boot; a reboot by spudbox-auto-update
     # relies on them to come back on the old system if the new one fails.
@@ -227,8 +227,13 @@ test_http() {
     "$(http_get "http://localhost:$HOMEPAGE_PORT/api/services" | jq -r '[.[].services[].name] | join(" ")')" \
     "${HOMEPAGE_SERVICES[*]}"
   if has homebridge; then check_http "http://localhost:$HOMEBRIDGE_PORT/api/auth/settings" "200" "homebridge"; fi
-  # 503 while a profile failed to start (a rejected Plex or AniList token).
-  if has anibridge; then check_http "http://localhost:$ANIBRIDGE_PORT/readyz" "200" "anibridge ready"; fi
+  # Its scheduler runs (a broken image or crash stops it). A profile that
+  # failed to start (a rejected token, Plex down at its start) doesn't fail
+  # this: anibridge-check restarts it and alerts, without pausing updates.
+  if has anibridge; then
+    check_json "anibridge scheduler running" '.scheduler_running == true' \
+      http_get "http://localhost:$ANIBRIDGE_PORT/readyz"
+  fi
   check_http "http://localhost:$CADDY_ADMIN_PORT/config/" "200" "caddy-admin"
 }
 
@@ -426,7 +431,7 @@ test_docker() {
     check "anibridge container running" grep -qw anibridge <<< "$(sudo docker ps --format '{{.Names}}')"
     # The image's /init drops to PUID: AniBridge itself never runs as root
     check_eq "anibridge runs as the anibridge user" \
-      "$(sudo docker top anibridge -eo uid,args 2>/dev/null | awk '/main.py/ {print $1}' | sort -u)" "$(id -u anibridge 2>/dev/null || echo 'no anibridge user')"
+      "$(sudo docker top anibridge -eo pid,uid,args 2>/dev/null | awk '/main.py/ {print $2}' | sort -u)" "$(id -u anibridge 2>/dev/null || echo 'no anibridge user')"
   fi
 }
 

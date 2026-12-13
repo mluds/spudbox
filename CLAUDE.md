@@ -190,5 +190,6 @@ nothing when current) by hand to see why. In order:
   restarts it on the new image (`restartTriggers`).
 - **AniBridge** (`update-anibridge.sh`, `services/anibridge.json`): the
   newest GitHub release (`vX.Y.Z`), by the digest GHCR serves for it. Like
-  Homebridge, only the server's `spudbox-test` runs it (`/readyz`); a deploy
+  Homebridge, only the server's `spudbox-test` runs it (`/readyz`'s
+  `scheduler_running`); a deploy
   restarts the container on the new image.

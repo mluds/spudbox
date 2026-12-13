@@ -1,24 +1,28 @@
 #!/usr/bin/env bash
-# Moves services/anibridge.json to AniBridge's newest release (vX.Y.Z on
-# GitHub; not beta/develop tags), pinned by the digest GHCR serves for that
-# tag. Prints a commit message, or nothing when it's already current. Needs
-# curl and jq.
+# Moves services/anibridge.json to AniBridge's newest v2.x.y image tag on
+# GHCR (not beta/develop tags), pinned by its digest. A new major version
+# changes the config format: moving to it is a change by hand. Prints a
+# commit message, or nothing when it's already current. Needs curl and jq.
 set -euo pipefail
 shopt -s inherit_errexit
 
 cd "$(dirname "$0")/.."
 PIN=services/anibridge.json
 REPO=anibridge/anibridge
+MAJOR=2
 
-tag=$(curl -fsS --retry 3 "https://api.github.com/repos/$REPO/releases/latest" | jq -r .tag_name)
-if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "ERROR: unexpected latest release tag from GitHub: '$tag'" >&2
+# An anonymous pull token (GHCR, not GitHub's API: no hourly rate limit
+# shared with other jobs on the runner's address).
+token=$(curl -fsS --retry 3 "https://ghcr.io/token?scope=repository:$REPO:pull" | jq -r .token)
+auth=(-H "Authorization: Bearer $token")
+tag=$(curl -fsS --retry 3 "${auth[@]}" "https://ghcr.io/v2/$REPO/tags/list?n=10000" |
+  jq -r --arg major "$MAJOR" '[.tags[] | select(test("^v" + $major + "\\.[0-9]+\\.[0-9]+$"))]
+    | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // empty')
+if [[ ! $tag =~ ^v$MAJOR\.[0-9]+\.[0-9]+$ ]]; then
+  echo "ERROR: no v$MAJOR.x.y tag found on GHCR: '$tag'" >&2
   exit 1
 fi
-# An anonymous pull token, then the digest of the tag's manifest (index).
-token=$(curl -fsS --retry 3 "https://ghcr.io/token?scope=repository:$REPO:pull" | jq -r .token)
-digest=$(curl -fsS --retry 3 -I -o /dev/null -w '%header{docker-content-digest}' \
-  -H "Authorization: Bearer $token" \
+digest=$(curl -fsS --retry 3 -I -o /dev/null -w '%header{docker-content-digest}' "${auth[@]}" \
   -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
   "https://ghcr.io/v2/$REPO/manifests/$tag")
 if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then

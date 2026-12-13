@@ -126,7 +126,7 @@ let
   };
 in
 lib.mkIf cfg.homebridge.enable {
-  # Docker runs only Homebridge.
+  # Docker runs only Homebridge and (spudbox.anibridge) AniBridge.
   virtualisation.docker = {
     enable = true;
     autoPrune.enable = true;
