@@ -60,6 +60,7 @@ auth_file tautulli 'apikey=%s' tautulli/api-key
 auth_file sabnzbd 'apikey=%s' sabnzbd/api-key
 auth_file transmission 'user = "%s:%s"\n' admin/username transmission/password
 if has tls-cloudflare; then auth_file cloudflare '%s\n' cloudflare/api-token; fi
+if has anibridge; then auth_file anibridge 'user = "%s:%s"\n' admin/username anibridge/password; fi
 
 # Requests through Caddy: with tls = "internal" its certificates come from its
 # own CA, which curl must be told to trust.
@@ -156,6 +157,7 @@ test_services() {
     check_service "$u.service"
   done
   if has homebridge; then check_service homebridge.service; fi
+  if has anibridge; then check_service docker-anibridge.service; fi
   check_service smartd.service
   if has pushover; then
     check "smartd alerts via Pushover" grep -q smartd-alert \
@@ -184,6 +186,7 @@ test_services() {
   if has hdd-spindown; then check_service check-drive-status.timer; fi
   if has media-fixup; then check_service media-fixup.timer; fi
   if has auto-update; then check_service spudbox-auto-update.timer; fi
+  if has anibridge; then check_service anibridge-token-check.timer; fi
   if has auto-reboot; then
     # Both take effect at the next boot; a reboot by spudbox-auto-update
     # relies on them to come back on the old system if the new one fails.
@@ -224,6 +227,8 @@ test_http() {
     "$(http_get "http://localhost:$HOMEPAGE_PORT/api/services" | jq -r '[.[].services[].name] | join(" ")')" \
     "${HOMEPAGE_SERVICES[*]}"
   if has homebridge; then check_http "http://localhost:$HOMEBRIDGE_PORT/api/auth/settings" "200" "homebridge"; fi
+  # 503 while a profile failed to start (a rejected Plex or AniList token).
+  if has anibridge; then check_http "http://localhost:$ANIBRIDGE_PORT/readyz" "200" "anibridge ready"; fi
   check_http "http://localhost:$CADDY_ADMIN_PORT/config/" "200" "caddy-admin"
 }
 
@@ -239,6 +244,7 @@ test_api_auth() {
   check_http "http://localhost:$AUDIOBOOKSHELF_PORT/api/libraries" "200" "audiobookshelf" -H @"$AUTH/abs"
   check_http "http://localhost:$PLEX_PORT/identity" "200" "plex" -H @"$AUTH/plex"
   check_http "http://localhost:$TRANSMISSION_PORT/transmission/rpc" "409" "transmission" -K "$AUTH/transmission"
+  if has anibridge; then check_http "http://localhost:$ANIBRIDGE_PORT/api/status" "200" "anibridge" -K "$AUTH/anibridge"; fi
 
   # Without credentials every API refuses (catches auth being switched off),
   # directly and through Caddy, which is what LAN clients reach. Codes are
@@ -254,9 +260,11 @@ test_api_auth() {
     "audiobookshelf /api/libraries 401" \
     "plex /library/sections 401" \
     "transmission /transmission/rpc 401" \
-    "homebridge /api/config-editor 401"; do
+    "homebridge /api/config-editor 401" \
+    "anibridge /api/config 401"; do
     read -r svc path codes <<< "$route"
     [ "$svc" != homebridge ] || has homebridge || continue
+    [ "$svc" != anibridge ] || has anibridge || continue
     port=${svc^^}_PORT
     check_http "http://localhost:${!port}$path" "$codes" "$svc rejects anonymous"
     check_http "https://$svc.$DOMAIN$path" "$codes" "$svc via caddy rejects anonymous" \
@@ -403,15 +411,23 @@ test_caddy() {
 }
 
 test_docker() {
-  has homebridge || return 0
+  has homebridge || has anibridge || return 0
   section "Docker"
 
   check "docker daemon running" sudo docker ps
-  check "homebridge container running" grep -q homebridge <<< "$(sudo docker ps)"
-  check "homebridge HAP port 51215" grep -q ":51215 " <<< "$(ss -tlnp)"
-  # Avahi/mDNS for HomeKit discovery
-  check "avahi-daemon running" systemctl is-active --quiet avahi-daemon
-  check "mDNS port 5353" grep -q ":5353 " <<< "$(ss -ulnp)"
+  if has homebridge; then
+    check "homebridge container running" grep -q homebridge <<< "$(sudo docker ps)"
+    check "homebridge HAP port 51215" grep -q ":51215 " <<< "$(ss -tlnp)"
+    # Avahi/mDNS for HomeKit discovery
+    check "avahi-daemon running" systemctl is-active --quiet avahi-daemon
+    check "mDNS port 5353" grep -q ":5353 " <<< "$(ss -ulnp)"
+  fi
+  if has anibridge; then
+    check "anibridge container running" grep -qw anibridge <<< "$(sudo docker ps --format '{{.Names}}')"
+    # The image's /init drops to PUID: AniBridge itself never runs as root
+    check_eq "anibridge runs as the anibridge user" \
+      "$(sudo docker top anibridge -eo uid,args 2>/dev/null | awk '/main.py/ {print $1}' | sort -u)" "$(id -u anibridge 2>/dev/null || echo 'no anibridge user')"
+  fi
 }
 
 test_security() {
@@ -437,6 +453,7 @@ test_security() {
   local state_dirs="/var/lib/plex /var/lib/plexpy /var/lib/audiobookshelf /var/lib/jellyseerr /var/lib/transmission /var/lib/sabnzbd /var/lib/sonarr /var/lib/radarr /var/lib/bazarr"
   local u d readable
   if has homebridge; then state_dirs+=" /var/lib/homebridge"; fi
+  if has anibridge; then state_dirs+=" /var/lib/anibridge"; fi
   for u in sabnzbd plex; do
     readable=$(for d in $state_dirs; do
       # find exits non-zero on "permission denied", which is the point
@@ -518,6 +535,14 @@ test_security() {
       <<< "$(sudo docker inspect homebridge --format '{{.Config.Image}}' 2>/dev/null)"
   fi
 
+  # AniBridge: pinned image; its config holds the Plex and AniList tokens
+  if has anibridge; then
+    check "anibridge image pinned" grep -q '^ghcr.io/anibridge/anibridge:v[0-9.]*@sha256:' \
+      <<< "$(sudo docker inspect anibridge --format '{{.Config.Image}}' 2>/dev/null)"
+    check_eq "anibridge config.yaml owner and mode" \
+      "$(sudo stat -c "%U:%G %a" /var/lib/anibridge/config.yaml 2>/dev/null)" "anibridge:anibridge 600"
+  fi
+
   # Homebridge UI not opened on the LAN (only reachable through Caddy)
   local fw_rules
   if fw_rules=$(sudo iptables -S nixos-fw 2>/dev/null && { sudo ip6tables -S nixos-fw 2>/dev/null || true; }); then
@@ -529,7 +554,7 @@ test_security() {
   # Everything behind Caddy, and Caddy's admin API, listen on loopback only
   local port exposed
   for port in "$HOMEPAGE_PORT" "$JELLYSEERR_PORT" "$BAZARR_PORT" "$RADARR_PORT" "$SABNZBD_PORT" \
-    "$TAUTULLI_PORT" "$HOMEBRIDGE_PORT" "$SONARR_PORT" "$CADDY_ADMIN_PORT"; do
+    "$TAUTULLI_PORT" "$HOMEBRIDGE_PORT" "$ANIBRIDGE_PORT" "$SONARR_PORT" "$CADDY_ADMIN_PORT"; do
     exposed=$(ss -tlnH "sport = :$port" | awk '{print $4}' | grep -vE '^(127\.0\.0\.1|\[::1\]):' || true)
     check_eq "port $port loopback-only (other listeners)" "$(tr '\n' ' ' <<< "$exposed" | xargs)" ""
   done
