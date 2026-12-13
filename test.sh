@@ -593,6 +593,8 @@ test_security() {
   local fw_rules
   if fw_rules=$(sudo iptables -S nixos-fw 2>/dev/null && { sudo ip6tables -S nixos-fw 2>/dev/null || true; }); then
     check "homebridge ui port $HOMEBRIDGE_PORT closed in firewall" not grep -q -- "--dport $HOMEBRIDGE_PORT " <<< "$fw_rules"
+    check "hdhomerun discovery replies accepted (udp sport 65001, LAN)" \
+      grep -qE -- '-s 192\.168\.0\.0/16 .*--sport 65001 -j nixos-fw-accept' <<< "$fw_rules"
   else
     fail "could not read nixos-fw firewall rules"
   fi

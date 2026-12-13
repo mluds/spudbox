@@ -57,6 +57,20 @@ in
     accelerationDevices = [ "char-drm" ];
   };
 
+  # HDHomeRun tuners answer Plex's discovery broadcast (UDP to port 65001)
+  # from their port 65001. Conntrack can't tie a reply to a broadcast, so the
+  # firewall dropped them, and Plex never noticed a tuner that changed IP (its
+  # Live TV failed with "Couldn't find channel ... URL"). Accepted only from
+  # private addresses. Inserted, since the chain already ends in its refuse.
+  networking.firewall = {
+    extraCommands = ''
+      iptables -I nixos-fw -p udp --sport 65001 -s 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16 -j nixos-fw-accept
+    '';
+    extraStopCommands = ''
+      iptables -D nixos-fw -p udp --sport 65001 -s 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16 -j nixos-fw-accept 2>/dev/null || true
+    '';
+  };
+
   systemd = {
     # Plex state (databases, Preferences.xml with its token) is private
     tmpfiles.rules = [ "d ${config.services.plex.dataDir} 0700 plex media -" ];
