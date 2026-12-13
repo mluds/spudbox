@@ -188,3 +188,7 @@ nothing when current) by hand to see why. In order:
   newest plain `YYYY-MM-DD` image tag (not `alpha-`/`beta-`), by digest. CI
   doesn't run Homebridge; the server's `spudbox-test` does. A deploy
   restarts it on the new image (`restartTriggers`).
+- **AniBridge** (`update-anibridge.sh`, `services/anibridge.json`): the
+  newest GitHub release (`vX.Y.Z`), by the digest GHCR serves for it. Like
+  Homebridge, only the server's `spudbox-test` runs it (`/readyz`); a deploy
+  restarts the container on the new image.

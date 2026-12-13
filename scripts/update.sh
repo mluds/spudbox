@@ -12,7 +12,7 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 status=0
-for updater in nixpkgs caddy plex homebridge; do
+for updater in nixpkgs caddy plex homebridge anibridge; do
   if ! message=$("scripts/update-$updater.sh"); then
     echo "WARNING: update-$updater.sh failed; skipped" >&2
     git checkout -- .
