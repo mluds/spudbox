@@ -115,8 +115,9 @@ new episodes keep arriving on their own.
   spudbox and NixOS packages, and a bad update rolls back in one command.
 - **Optional extras:** phone alerts when something fails (Pushover), spinning
   idle hard drives down, fixing Dolby Vision files that some Plex clients
-  can't play, a HomeKit bridge, and [Claude Code](https://claude.com/claude-code)
-  on the server for maintenance.
+  can't play, a HomeKit bridge, [Claude Code](https://claude.com/claude-code)
+  on the server for maintenance, and Claude Desktop with Chrome, so Claude
+  (Claude Duet, the app) can browse from the server.
 
 ## Day to day
 
@@ -280,6 +281,43 @@ request would change).
 
 If that user is a superuser, Claude sessions on the server have root.
 
+## Claude Desktop and Chrome on the server
+
+With `claudeDesktop.enable` (x86_64), the server runs Claude Desktop (the
+official Linux beta) and Google Chrome with the Claude extension on a
+virtual display, as `claudeDesktop.user`. Once both are signed in to your
+Claude account, this Chrome is one of your account's connected browsers, so
+Claude Duet and the Claude apps can use it from anywhere. It starts at boot
+and restarts itself if anything in it exits; the sign-ins are kept in that
+user's home (`~/.config/Claude`, `~/.config/google-chrome`, and a keyring
+in `~/.local/share/keyrings` unlocked with a generated password).
+
+The sign-ins are one-time and need you at the screen, over VNC. On your own
+computer:
+
+```bash
+ssh -N -L 5905:/run/claude-desktop/vnc.sock <user>@<server>   # leave running
+```
+
+Then open a VNC viewer on `localhost::5905` (macOS: `vnc://localhost:5905`;
+on Windows, e.g. TigerVNC). The password is `sudo cat
+/var/lib/secrets/claude-desktop/vnc-password` on the server (VNC uses its
+first 8 characters). On the screen:
+
+1. In Claude Desktop: sign in (the email code is easiest), then **Approve**
+   Claude on this computer.
+2. In Chrome: install the Claude extension from the Chrome Web Store and sign
+   it in.
+3. In Claude Desktop: Settings → Capabilities → Preferred browser → Chrome.
+   Settings → Desktop app → Connected browsers lists this Chrome (Linux).
+
+Anyone who controls your Claude account can browse as this Chrome, with
+whatever you sign in to in it, and the desktop app can run Claude Code
+sessions as `claudeDesktop.user`. On the server, only that user and root can
+reach the display (it needs the cookie in `/run/claude-desktop/Xauthority`)
+or the VNC socket. `journalctl -u claude-desktop` has the logs; the app's own
+are in `~/.config/Claude/logs`.
+
 ## Settings reference
 
 All options are in [`common/options.nix`](../common/options.nix), with
@@ -304,6 +342,7 @@ descriptions and defaults. The main ones:
 | `anibridge.enable` | off | Plex watch progress to AniList (see AniList sync) |
 | `anibridge.dryRun` | `false` | AniBridge only logs what it would change |
 | `claudeCode.enable` | off | Claude Code Remote Control as a service (see its security note) |
+| `claudeDesktop.enable` | off | Claude Desktop and Chrome on a virtual display, for Claude to browse with (see its security note) |
 | `autoUpdate.enable` | off | Deploy the instance repository's newest commit nightly, test, roll back on failure (see Staying up to date) |
 | `autoUpdate.reboot` | off | Also reboot onto a new kernel, booting it once so a failed boot comes back on the old system; tested afterwards |
 | `homepage.*` | | Dashboard title and bookmarks |

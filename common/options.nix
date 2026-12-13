@@ -354,6 +354,20 @@ in
       };
     };
 
+    claudeDesktop = {
+      enable = mkEnableOption ''
+        Claude Desktop and Google Chrome (with the Claude extension) on a
+        virtual display, signed in to your Claude account, so Claude (Duet,
+        the app, claude.ai) can use this server's Chrome from anywhere. Runs
+        as `user`, with that user's Claude and Chrome profiles. x86_64 only.
+        One-time sign-in over VNC: see docs/GUIDE.md
+      '';
+      user = mkOption {
+        type = types.str;
+        description = "Login user the app and Chrome run as (one of `users`).";
+      };
+    };
+
     dataMounts = mkOption {
       type = types.attrsOf types.anything;
       internal = true;
@@ -379,6 +393,7 @@ in
     ++ lib.optional cfg.autoUpdate.enable "auto-update"
     ++ lib.optional (cfg.autoUpdate.enable && cfg.autoUpdate.reboot) "auto-reboot"
     ++ lib.optional cfg.claudeCode.enable "claude-code"
+    ++ lib.optional cfg.claudeDesktop.enable "claude-desktop"
     ++ lib.optional cfg.disableIPv6 "no-ipv6"
     ++ lib.optional (cfg.tls == "cloudflare") "tls-cloudflare";
 }

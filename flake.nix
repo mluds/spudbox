@@ -146,6 +146,10 @@
                     enable = true;
                     user = "alice";
                   };
+                  claudeDesktop = {
+                    enable = true;
+                    user = "alice";
+                  };
                   autoUpdate = {
                     enable = true;
                     repository = "git@github.com:example/spudbox-home.git";
@@ -159,7 +163,7 @@
         {
           template = evaluates "spudbox-template-eval" example;
         }
-        # And with every optional feature on (media-fixup is x86_64 only),
+        # And with every optional feature on (media-fixup and claude-desktop are x86_64 only),
         # and a fresh install booted in a VM (tests/vm.nix; several minutes).
         // lib.optionalAttrs (system == "x86_64-linux") {
           vm = import ./tests/vm.nix {

@@ -193,3 +193,7 @@ nothing when current) by hand to see why. In order:
   Homebridge, only the server's `spudbox-test` runs it (`/readyz`'s
   `scheduler_running`); a deploy
   restarts the container on the new image.
+- **Claude Desktop** (`update-claude-desktop.sh`, `services/claude-desktop.json`):
+  the newest version in Anthropic's apt repository, the `.deb` checked
+  against the SHA-256 its index lists. Like Homebridge, only the server's
+  `spudbox-test` runs it; a deploy restarts it on the new version.

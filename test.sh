@@ -158,6 +158,13 @@ test_services() {
   done
   if has homebridge; then check_service homebridge.service; fi
   if has anibridge; then check_service docker-anibridge.service; fi
+  if has claude-desktop; then
+    check_service claude-desktop.service
+    check "Claude Desktop's VNC socket" sudo test -S "$CLAUDE_DESKTOP_RUN_DIR/vnc.sock"
+    # Written by the app at start; Chrome's extension reaches it through this.
+    check "Chrome's native host for Claude registered" sudo test -s \
+      "$CLAUDE_DESKTOP_HOME/.config/google-chrome/NativeMessagingHosts/com.anthropic.claude_browser_extension.json"
+  fi
   check_service smartd.service
   if has pushover; then
     check "smartd alerts via Pushover" grep -q smartd-alert \
@@ -476,6 +483,16 @@ test_security() {
   # spudbox-secrets found every required secret
   check "spudbox-secrets reports none missing" not grep -q MISSING \
     <<< "$(journalctl -b -u spudbox-secrets -o cat --no-pager 2>/dev/null)"
+  # Claude Desktop's display drives a Chrome signed in to the owner's
+  # accounts: only holders of its cookie (the user, root) may connect.
+  if has claude-desktop; then
+    check "Claude Desktop's display refuses clients without its cookie" \
+      not env DISPLAY="$CLAUDE_DESKTOP_DISPLAY" XAUTHORITY=/dev/null "$XDPYINFO"
+    check "Claude Desktop's display takes its cookie" sudo -u "$CLAUDE_DESKTOP_USER" \
+      env DISPLAY="$CLAUDE_DESKTOP_DISPLAY" XAUTHORITY="$CLAUDE_DESKTOP_RUN_DIR/Xauthority" "$XDPYINFO"
+    check_eq "Claude Desktop's run dir (VNC socket, display cookie) is the user's alone" \
+      "$(sudo stat -c '%a %U' "$CLAUDE_DESKTOP_RUN_DIR" 2>/dev/null)" "700 $CLAUDE_DESKTOP_USER"
+  fi
 
   # Service state is private: a media-group daemon can't read files in other
   # services' state dirs (their configs hold tokens and passwords)

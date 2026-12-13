@@ -43,7 +43,11 @@ let
     "restic/password" = "password";
   }
   // lib.genAttrs (map (svc: "${svc}/password") passwordServices) (_: "password")
-  // lib.optionalAttrs cfg.autoUpdate.enable { "auto-update/deploy-key" = "ssh-key"; };
+  // lib.optionalAttrs cfg.autoUpdate.enable { "auto-update/deploy-key" = "ssh-key"; }
+  // lib.optionalAttrs cfg.claudeDesktop.enable {
+    "claude-desktop/vnc-password" = "password";
+    "claude-desktop/keyring-password" = "password";
+  };
 
   required =
     lib.optionals (cfg.usenet.servers != [ ]) [

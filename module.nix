@@ -120,6 +120,7 @@ in
     ./services/homebridge.nix
     ./services/anibridge.nix
     ./services/claude-code.nix
+    ./services/claude-desktop.nix
     ./services/auto-update.nix
     ./services/media-fixup.nix
     ./services/notify.nix
