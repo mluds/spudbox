@@ -29,6 +29,7 @@ let
     "tautulli"
   ]
   ++ lib.optional cfg.homebridge.enable "homebridge"
+  ++ lib.optional cfg.anibridge.enable "anibridge"
   ++ [ "audiobookshelf" ];
 
   # file -> how to make it
@@ -64,7 +65,8 @@ let
       "pushover/app-token"
       "pushover/user-key"
     ]
-    ++ lib.optional cfg.offsiteBackup.enable "r2/s3-credentials.env";
+    ++ lib.optional cfg.offsiteBackup.enable "r2/s3-credentials.env"
+    ++ lib.optional cfg.anibridge.enable "anilist/token";
 
   generateScript = pkgs.writeShellApplication {
     name = "spudbox-secrets";

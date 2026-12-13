@@ -34,7 +34,8 @@ let
     "sabnzbd"
     "tautulli"
     "audiobookshelf"
-  ];
+  ]
+  ++ lib.optional cfg.anibridge.enable "docker-anibridge";
 
   pruneOpts = [
     "--keep-daily 7"
@@ -57,6 +58,8 @@ let
     audiobookshelf = "audiobookshelf";
   }
   // lib.optionalAttrs cfg.homebridge.enable { homebridge = "homebridge"; }
+  # Restored as root; the container's /init gives it back to anibridge.
+  // lib.optionalAttrs cfg.anibridge.enable { anibridge = "docker-anibridge"; }
   // lib.optionalAttrs cfg.mediaFixup.enable { media-fixup = "media-fixup"; };
   stateDirNames = lib.attrNames appStateDirs;
 
@@ -187,6 +190,7 @@ in
         "/var/lib/plexpy/backups"
         "/var/lib/bazarr/log"
         "/var/lib/bazarr/backup"
+        "/var/lib/anibridge/logs"
       ];
       backupPrepareCommand = ''
         ${pkgs.coreutils}/bin/mkdir -p ${backupDir}

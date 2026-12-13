@@ -63,7 +63,8 @@ let
     "jellyseerr-config"
     "audiobookshelf-access"
   ]
-  ++ lib.optional cfg.homebridge.enable "homebridge-config";
+  ++ lib.optional cfg.homebridge.enable "homebridge-config"
+  ++ lib.optional cfg.anibridge.enable "anibridge-config";
 
   # Run by timers.
   jobUnits = [

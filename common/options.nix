@@ -82,6 +82,7 @@ in
     transmissionPort = port 9091 "Transmission RPC/web UI";
     audiobookshelfPort = port 8000 "Audiobookshelf";
     homebridgePort = port 8581 "Homebridge UI";
+    anibridgePort = port 4848 "AniBridge UI";
     driveStatusPort = port 9100 "drive-status JSON server";
 
     users = mkOption {
@@ -278,6 +279,25 @@ in
       };
     };
 
+    anibridge = {
+      enable = mkEnableOption ''
+        AniBridge (in Docker): the Plex owner's watch progress (status,
+        episodes, rewatches, dates; not ratings) synced to their AniList,
+        matched by TVDB/TMDB ID, checked every minute. Never deletes or
+        lowers an AniList entry. Needs secrets/anilist/token (see
+        docs/GUIDE.md)
+      '';
+      dryRun = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Log what AniBridge would change on AniList without changing it
+          (`journalctl -u docker-anibridge`). Worth a first run with an
+          AniList that already has history.
+        '';
+      };
+    };
+
     autoUpdate = {
       enable = mkEnableOption ''
         deploying the newest commit of the instance repository every night,
@@ -355,6 +375,7 @@ in
     ++ lib.optional cfg.hddSpindown.enable "hdd-spindown"
     ++ lib.optional cfg.mediaFixup.enable "media-fixup"
     ++ lib.optional cfg.homebridge.enable "homebridge"
+    ++ lib.optional cfg.anibridge.enable "anibridge"
     ++ lib.optional cfg.autoUpdate.enable "auto-update"
     ++ lib.optional (cfg.autoUpdate.enable && cfg.autoUpdate.reboot) "auto-reboot"
     ++ lib.optional cfg.claudeCode.enable "claude-code"

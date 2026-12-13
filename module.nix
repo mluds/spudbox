@@ -117,6 +117,7 @@ in
     ./services/backup.nix
     ./services/drive-check.nix
     ./services/homebridge.nix
+    ./services/anibridge.nix
     ./services/claude-code.nix
     ./services/auto-update.nix
     ./services/media-fixup.nix

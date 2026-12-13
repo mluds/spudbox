@@ -141,6 +141,7 @@
                     enable = true;
                     dummySwitches = [ "Example" ];
                   };
+                  anibridge.enable = true;
                   claudeCode = {
                     enable = true;
                     user = "alice";

@@ -251,6 +251,13 @@ in
         ]
         ++ driveWidgets
         ++ lib.optional cfg.homebridge.enable (tile "homebridge" "Homebridge" "Apple Home Integration" null)
+        ++ lib.optional cfg.anibridge.enable {
+          AniBridge = {
+            icon = "si-anilist";
+            href = "https://anibridge.${domain}";
+            description = "AniList Sync";
+          };
+        }
         ++ [
           (tile "tautulli" "Tautulli" "Plex Monitoring" null)
           {

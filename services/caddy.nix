@@ -44,6 +44,7 @@ let
       "transmission"
     ]
     ++ lib.optional cfg.homebridge.enable "homebridge"
+    ++ lib.optional cfg.anibridge.enable "anibridge"
   ) (name: { port = cfg."${name}Port"; } // proxyExtras.${name} or { });
 
   virtualHost =
