@@ -2,7 +2,7 @@
 
 The spudbox NixOS module: a self-hosted media stack (Plex, the *arr apps,
 Jellyseerr/seerr, SABnzbd, Transmission, Audiobookshelf, Caddy, homepage,
-optional Homebridge) configured end to end from `spudbox.*` options.
+optional Homebridge and AniBridge) configured end to end from `spudbox.*` options.
 `README.md` is the front page (what it is, how to install);
 `docs/GUIDE.md` is the user guide (requirements, apps, day to day, backups,
 settings).

@@ -44,7 +44,8 @@ enables them.
 | `services/audiobookshelf.nix` + `audiobookshelf-access.py` | Every boot: checks the root password, issues homepage's read-only API key. |
 | `services/audiobookshelf-config.py` | First-time setup (run by `audiobookshelf-access` while the DB has no users): seeds the root user in SQLite, library, users. By hand it refuses if users exist, unless `ABS_FORCE=1`. |
 | `services/homepage.nix` | Dashboard, built with `tile`/`widget` helpers; title and bookmarks from `homepage.*`. Keys come through `LoadCredential`. |
-| `services/homebridge.nix` | `homebridge.enable`: Homebridge in Docker (pinned digest; Docker only for this). `homebridge-config` does first setup (pinned `homebridge-dummy` for `dummySwitches`) and checks the password. Avahi. |
+| `services/homebridge.nix` | `homebridge.enable`: Homebridge in Docker (pinned digest; Docker is otherwise only for `anibridge`). `homebridge-config` does first setup (pinned `homebridge-dummy` for `dummySwitches`) and checks the password. Avahi. |
+| `services/anibridge.nix` | `anibridge`: AniBridge in Docker (oci-containers, docker backend, host network; pinned digest in `anibridge.json`), syncing the Plex owner's watch progress to AniList by TVDB/TMDB ID. `anibridge-config` renders `/var/lib/anibridge/config.yaml` (JSON, 0600) from Nix and the secrets (`plex/token`, `anilist/token`, `anibridge/password`), refuses to run with one missing, and restarts the container only when the file changed; the image's `/init` drops to the `anibridge` user (`PUID`/`PGID` in `/run/anibridge/env`). Periodic + poll scans (no webhook: Plex Pass), `destructive_sync` off, AniBridge's default sync rules (no ratings/reviews, no regressions), `anibridge.dryRun`. UI on 127.0.0.1 behind basic auth (`/livez`, `/readyz` are open). `anibridge-token-check`: daily, the token works and has >30 days (JWT `exp`); alerts but isn't in `ALERT_UNITS`. |
 | `services/backup.nix` | restic: nightly `/var/lib` backup to the data disks; with `offsiteBackup`, `restic copy` to an S3 bucket, prune, check. Skips caches, poster art, logs and app-internal backups. `spudbox-restore`: stops the apps, restores their state dirs (rsync `--delete`, re-owned to today's owners) and the secrets (never deleting newer ones), restarts them and the setup units. |
 | `services/drive-check.nix` + `drive-wakes.py` | `hddSpindown`: 5-minute timer that forces idle data HDDs into standby, logging each spin-down and wake. `drive-status-http` serves JSON for homepage. Resolves by-id paths for `/sys/block`. `drive-wake-trace` (bpftrace): every first disk request after 60 s of quiet, with the cgroups that asked a mergerfs pool for something in the 30 s before (a kprobe on `__fuse_simple_request`; the disk itself only sees mergerfs and kernel threads). `sudo drive-wakes [--since WHEN]` turns it into a timeline of wakes and their likely causes. `vm.vfs_cache_pressure = 10` keeps the pool's directory tree cached. |
 | `services/media-fixup.{nix,sh}` | `mediaFixup`: 15-minute timer, DV5 to HDR10, DV8 strip, SRT `<font>` cleanup. x86_64 + Intel iGPU. Sandboxed as user `media-fixup` (CAP_CHOWN only, writes only `<storageDir>/data`). |
@@ -60,7 +61,7 @@ enables them.
 | `test.sh` | About 250 server checks, gated on `FEATURES`. Installed as `spudbox-test`. |
 | `tests/vm.nix` | `checks.x86_64-linux.vm`: a fresh install of the template's settings in a VM, offline, with a blank data disk: secrets, disk format + pool, setup units, IPv6, Caddy with its CA, anonymous API refused, backup then `spudbox-restore`. Several minutes. |
 | `.github/workflows/check.yml` | CI on every push: lint, the two evaluation checks, the Caddy plugin build, the VM test (KVM). Also callable (`workflow_call` with a `ref`). |
-| `.github/workflows/update.yml` + `scripts/update*.sh` | Daily: `update.sh` runs `update-{nixpkgs,caddy,plex,homebridge}.sh` (one commit each, a failed one skipped) on the `update` branch, then `check.yml` on it, then `main` fast-forwards through the refs API. Pins: `flake.lock`, `services/{caddy,plex,homebridge}.json`. See CLAUDE.md "Pinned versions". |
+| `.github/workflows/update.yml` + `scripts/update*.sh` | Daily: `update.sh` runs `update-{nixpkgs,caddy,plex,homebridge,anibridge}.sh` (one commit each, a failed one skipped) on the `update` branch, then `check.yml` on it, then `main` fast-forwards through the refs API. Pins: `flake.lock`, `services/{caddy,plex,homebridge,anibridge}.json`. See CLAUDE.md "Pinned versions". |
 | `lint.sh` + `ruff.toml`, `_typos.toml`, `.gitleaks.toml` | statix, deadnix, nixfmt, shellcheck, ruff check/format, gitleaks, typos (`nix develop -c ./lint.sh`). |
 | `template/` | A new instance: `flake.nix`, example `spudbox.nix`, placeholder `hardware.nix`, `deploy.sh` (+ `install`, `hardware`, `update`, `secret NAME`; `SSH_OPTS`; refuses to deploy a checkout behind `origin`), `deploy.env`, `secrets/README.md`, `.github/workflows/update-lock.yml` (daily `nix flake update spudbox`, evaluated, committed). |
 | `scripts/partition-boot-disk.sh` | Erases and partitions the boot disk on the NixOS installer (ESP + ext4, mounted at `/mnt`). Refuses off the installer (`/iso`), on a disk with anything mounted, or without `CONFIRM=<disk name>`. Mounts with explicit types (the installer may not have ext4 loaded). |
@@ -193,10 +194,15 @@ enables them.
   their cron time, still in order), so an update reaches a server at the
   04:30 after it lands, about a day later. Order isn't guaranteed: an
   `update-lock` that runs before `update` just picks it up the next day.
-- CI never runs Homebridge, and evaluates rather than builds the
+- CI never runs Homebridge or AniBridge, and evaluates rather than builds the
   all-features system: the Caddy plugin is the one piece of it built there
-  (its hash breaks on nixpkgs bumps). A bad Homebridge image shows up only
-  in the server's `spudbox-test`, which rolls the update back.
+  (its hash breaks on nixpkgs bumps). A bad Homebridge or AniBridge image
+  shows up only in the server's `spudbox-test`, which rolls the update back.
+- AniBridge keeps running when a profile can't start (a rejected Plex or
+  AniList token): `/livez` stays 200, `/readyz` turns 503 with
+  `profiles.failed`, which is what `spudbox-test` checks. So an AniList
+  token left to expire fails `spudbox-test` and pauses nightly updates;
+  `anibridge-token-check` alerts 30 days before that.
 - `spudbox-auto-update` runs `nixos-rebuild switch` from inside a unit, so
   it has `restartIfChanged = false` (like `claude-remote-control`).
   It runs `spudbox-test` with `/run/wrappers/bin` and the system profile on

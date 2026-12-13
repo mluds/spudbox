@@ -87,6 +87,7 @@ page on your home network, at `https://<app>.<your domain>`:
 | `audiobookshelf.<domain>` | [Audiobookshelf](https://www.audiobookshelf.org) | Audiobooks and podcasts, with its own phone apps |
 | `transmission.<domain>` | [Transmission](https://transmissionbt.com) + [Flood](https://flood.js.org) | A torrent client, for downloads you add by hand (it isn't connected to Sonarr or Radarr) |
 | `homebridge.<domain>` | [Homebridge](https://homebridge.io) | Optional: a HomeKit bridge |
+| `anibridge.<domain>` | [AniBridge](https://github.com/anibridge/anibridge) | Optional: keeps your [AniList](https://anilist.co) up to date with the anime you watch in Plex (see AniList sync) |
 
 **How a request flows:** you ask for a movie in Jellyseerr. Radarr searches
 your usenet indexer for it and hands the best match to SABnzbd. When the
@@ -134,12 +135,44 @@ secret changed, the setup units re-run so the apps pick it up.
 To undo a bad deploy: `ssh you@server sudo nixos-rebuild switch --rollback`,
 or revert and deploy again.
 
+## AniList sync
+
+With `anibridge.enable`, AniBridge updates your AniList as you watch anime
+in Plex: status, episodes watched, rewatches, start and finish dates, within
+a minute of finishing an episode (it checks Plex every minute, and scans the
+whole library daily; no Plex Pass needed). It syncs the Plex account the
+server is signed in with, one way, Plex to AniList. It matches shows and
+movies by their TVDB/TMDB IDs, so anything that isn't anime is skipped. It
+never deletes an AniList entry or lowers one (fewer episodes, an earlier
+status), and doesn't touch ratings or reviews. Its page,
+`anibridge.<domain>`, shows each sync, and can undo one.
+
+It needs an AniList access token, in `secrets/anilist/token`:
+
+1. On [AniList's developer settings](https://anilist.co/settings/developer),
+   "Create New Client", with the redirect URL
+   `https://anilist.co/api/v2/oauth/pin`. Note its ID (a number).
+2. Signed in to AniList, open
+   `https://anilist.co/api/v2/oauth/authorize?client_id=<ID>&response_type=token`
+   and authorize. The page shows the token: a long string starting with
+   `eyJ`. (The client's 40-character secret is not the token.)
+3. `./deploy.sh secret anilist/token`, paste it, and deploy.
+
+The token lasts a year. `anibridge-token-check` checks it daily and, with
+Pushover, alerts when it stops working or has less than 30 days left; get a
+new one the same way.
+
+If your AniList already has history, try `anibridge.dryRun = true` first:
+AniBridge then only logs what it would change (`journalctl -u
+docker-anibridge`). Settings come from spudbox: changes made in AniBridge's
+own settings page are replaced on the next deploy or reboot.
+
 ## Staying up to date
 
 A daily GitHub Action in the spudbox repository (`update.yml`) updates
 everything spudbox pins: nixpkgs within its NixOS release (security fixes
 and updates for every app it packages, and the kernel), Plex (ahead of
-NixOS's own package), Caddy's Cloudflare plugin and Homebridge. `main` moves
+NixOS's own package), Caddy's Cloudflare plugin, Homebridge and AniBridge. `main` moves
 to the updates only once the usual checks pass, including the VM test. Moving
 to the next NixOS release (e.g. 26.11 to 27.05) stays a deliberate, manual
 step.
@@ -255,6 +288,8 @@ descriptions and defaults. The main ones:
 | `hddSpindown.enable` | off | Spin idle data HDDs down, show their state on the dashboard, and log what wakes them (`sudo drive-wakes`) |
 | `mediaFixup.enable` | off | Fix Dolby Vision profile 5 and 8 files (Intel iGPU) |
 | `homebridge.enable` | off | HomeKit bridge in Docker |
+| `anibridge.enable` | off | Plex watch progress to AniList (see AniList sync) |
+| `anibridge.dryRun` | `false` | AniBridge only logs what it would change |
 | `claudeCode.enable` | off | Claude Code Remote Control as a service (see its security note) |
 | `autoUpdate.enable` | off | Deploy the instance repository's newest commit nightly, test, roll back on failure (see Staying up to date) |
 | `autoUpdate.reboot` | off | Also reboot onto a new kernel, booting it once so a failed boot comes back on the old system; tested afterwards |

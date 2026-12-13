@@ -23,6 +23,7 @@ The server lists any required one that's missing:
 | `anidb/client`, `anidb/client-version` | `subtitleProviders` has `animetosho_xyz`: an AniDB HTTP API client's name (all lowercase) and version, registered at anidb.net under Projects, then "Add new version" |
 | `pushover/app-token`, `pushover/user-key` | `pushover.enable` |
 | `r2/s3-credentials.env` | `offsiteBackup.enable`; lines `AWS_ACCESS_KEY_ID=...` and `AWS_SECRET_ACCESS_KEY=...` |
+| `anilist/token` | `anibridge.enable`: an AniList access token (lasts a year; see docs/GUIDE.md, AniList sync) |
 
 ## Optional
 
@@ -32,7 +33,7 @@ the values yourself. `sudo spudbox-passwords` on the server prints the logins.
 | File | What |
 | --- | --- |
 | `admin/username` | The login name for every web UI (default `admin`) |
-| `<service>/password` | That web UI's password (sonarr, radarr, bazarr, sabnzbd, transmission, tautulli, audiobookshelf, homebridge) |
+| `<service>/password` | That web UI's password (sonarr, radarr, bazarr, sabnzbd, transmission, tautulli, audiobookshelf, homebridge, anibridge) |
 | `sonarr/api-key`, `radarr/api-key`, `sabnzbd/api-key`, `sabnzbd/nzb-key` | API keys |
 | `auto-update/deploy-key` | With `autoUpdate`: the SSH key the server reads this repository with. Add its public half (`sudo ssh-keygen -y -f /var/lib/secrets/auto-update/deploy-key`) as a read-only deploy key. |
 | `restic/password` | Encrypts the backups. **Copy it into your password manager**: without it no backup can be restored. |

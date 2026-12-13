@@ -59,6 +59,7 @@ _:
     # hddSpindown.enable = true;     # spin idle storage HDDs down
     # mediaFixup.enable = true;      # fix Dolby Vision 5/8 videos (Intel iGPU)
     # homebridge.enable = true;      # HomeKit bridge
+    # anibridge.enable = true;       # Plex watch progress to AniList; secrets/anilist/token
     # claudeCode = {                 # Claude Code Remote Control
     #   enable = true;
     #   user = "alice";
