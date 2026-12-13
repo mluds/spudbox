@@ -95,6 +95,55 @@ let
       fi
     '';
   };
+
+  # AniList tokens last a year. Daily: the token still works, and has more
+  # than 30 days left (an alert, with Pushover, gives time to renew it).
+  # --expiry FILE checks only a token file's expiry date.
+  tokenCheckScript = pkgs.writeShellApplication {
+    name = "anibridge-token-check";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      jq
+    ];
+    text = ''
+      # check_expiry FILE: the JWT's exp claim is more than 30 days away
+      check_expiry() {
+        local exp days
+        exp=$(jq -Rr 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/")
+          | . + ("=" * ((4 - length % 4) % 4)) | @base64d | fromjson | .exp' "$1" 2>/dev/null) || exp=
+        if ! [[ $exp =~ ^[0-9]+$ ]]; then
+          echo "The AniList token isn't a JWT with an expiry date: is it the client secret? See docs/GUIDE.md"
+          return 1
+        fi
+        days=$(( (exp - $(date +%s)) / 86400 ))
+        if [ "$days" -lt 30 ]; then
+          echo "The AniList token expires on $(date -d "@$exp" +%F) ($days days): renew it (docs/GUIDE.md, AniList sync)"
+          return 1
+        fi
+        echo "The AniList token expires on $(date -d "@$exp" +%F) ($days days)."
+      }
+
+      if [ "''${1:-}" = --expiry ]; then
+        check_expiry "$2"
+        exit
+      fi
+
+      token=${secretsDir}/anilist/token
+      umask 077
+      auth=$(mktemp)
+      trap 'rm -f "$auth"' EXIT
+      jq -Rrj '"Authorization: Bearer " + sub("\\s+$"; "") + "\n"' "$token" > "$auth"
+      user=$(curl -sS --max-time 30 --retry 3 -H @"$auth" -H "Content-Type: application/json" \
+        -d '{"query":"{ Viewer { name } }"}' https://graphql.anilist.co | jq -r '.data.Viewer.name // empty')
+      if [ -z "$user" ]; then
+        echo "AniList rejected the token in ${secretsDir}/anilist/token: renew it (docs/GUIDE.md, AniList sync)"
+        exit 1
+      fi
+      echo "AniList token works (user $user)."
+      check_expiry "$token"
+    '';
+  };
 in
 lib.mkIf cfg.anibridge.enable {
   users.users.anibridge = {
@@ -106,20 +155,44 @@ lib.mkIf cfg.anibridge.enable {
   systemd = {
     tmpfiles.rules = [ "d ${dataDir} 0700 anibridge anibridge -" ];
 
-    services.anibridge-config = {
-      description = "Write AniBridge's configuration";
-      # plex-config exports the Plex token.
-      after = [ "plex-config.service" ];
-      wants = [ "plex-config.service" ];
-      before = [ "docker-anibridge.service" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig.ExecStart = lib.getExe configScript;
+    services = {
+      anibridge-config = {
+        description = "Write AniBridge's configuration";
+        # plex-config exports the Plex token.
+        after = [ "plex-config.service" ];
+        wants = [ "plex-config.service" ];
+        before = [ "docker-anibridge.service" ];
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = lib.getExe configScript;
+      };
+
+      # Without its config (a missing token) it doesn't start at all.
+      docker-anibridge = {
+        after = [ "anibridge-config.service" ];
+        requires = [ "anibridge-config.service" ];
+      };
+
+      anibridge-token-check = {
+        description = "Check the AniList token";
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+        # An alert, but not in ALERT_UNITS: an expiring token mustn't fail
+        # spudbox-test (and with it the nightly update).
+        inherit (cfg) onFailure;
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe tokenCheckScript;
+        };
+      };
     };
 
-    # Without its config (a missing token) it doesn't start at all.
-    services.docker-anibridge = {
-      after = [ "anibridge-config.service" ];
-      requires = [ "anibridge-config.service" ];
+    timers.anibridge-token-check = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "daily";
+        RandomizedDelaySec = "1h";
+        Persistent = true;
+      };
     };
   };
 
