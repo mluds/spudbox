@@ -14,7 +14,7 @@ before any cleanup, hardening, or review, and keep it current:
 
 ## Two repositories
 
-- **This one** (public): the module, `test.sh`, `lint.sh`, and `template/`
+- **This one** (public): the module, `tests/live/`, `lint.sh`, and `template/`
   (what a new instance starts from). No secrets, hostnames, addresses or
   personal settings belong here; they go in an instance's `spudbox.nix`.
 - **An instance** (private, one per server): `flake.nix` (input
@@ -31,15 +31,15 @@ before any cleanup, hardening, or review, and keep it current:
   and `checks.*.template` (the template's settings evaluate to a full system).
 - `module.nix`: imports every module; base system (packages, nix GC, SSH,
   sudo, firewall, users, IPv6), `create-dirs`, and `spudbox-test`
-  (= `test.sh`) on the PATH.
+  (pytest suite in `tests/live/`) on the PATH.
 - `common/options.nix`: every `spudbox.*` option with its default. Optional
   features are `spudbox.<feature>.enable`, collected into
-  `spudbox.features` (→ `FEATURES` for `test.sh`).
+  `spudbox.features` (→ `FEATURES` for `tests/live/`).
 - `common/env.nix`: writes `/etc/spudbox/env` (dirs, domain, `REVISION`,
   `SPUDBOX_REVISION`, `FEATURES`, `INDEXERS`, `SUBTITLE_PROVIDERS`,
   `STORAGE_DEVICES`, every `*Port` as `FOO_PORT`; modules append
   `CADDY_HOSTS`, `PASSWORD_SERVICES`, `ALERT_UNITS`, `SETUP_UNITS`,
-  `REQUIRED_SECRETS`, `GENERATED_SECRETS`). `test.sh` and `deploy.sh` source it.
+  `REQUIRED_SECRETS`, `GENERATED_SECRETS`). The pytest probes parse it and `deploy.sh` sources it.
 - `common/secrets.nix`: `spudbox-secrets` (before `basic.target`) generates
   missing internal secrets and lists missing third-party ones;
   `spudbox-passwords` prints the logins.
@@ -70,9 +70,18 @@ before any cleanup, hardening, or review, and keep it current:
   `required` (third-party) in `common/secrets.nix`, and to
   `template/secrets/README.md`.
 - A new optional feature: an option in `common/options.nix`, an entry in
-  `spudbox.features`, `lib.mkIf` in its module, `has <feature>` guards in
-  `test.sh` (`if has X; then ...; fi`), and a line in `docs/GUIDE.md`'s settings
+  `spudbox.features`, `lib.mkIf` in its module, feature guards in
+  `tests/live/` (`if "feature" in features:`), and a line in `docs/GUIDE.md`'s settings
   table.
+
+## Live tests
+
+Each `tests/live/test_CATEGORY.py` is a pytest module. Add new categories
+to `runner.py`. Use `probes.py` for local APIs and system commands. Run
+`spudbox-test [CATEGORY...]` on the server. The packaged runner isolates
+pytest from the caller's plugins and suppresses captured output and locals
+because responses can include credentials. Keep parameter IDs public.
+The auto-updater uses the exit status, FAIL lines and the final summary.
 
 ## Verifying a change
 
@@ -127,12 +136,12 @@ Seen on the 25.11→26.05 and 26.05→26.11 upgrades:
 - **Renamed NixOS options / units**: `The option 'services.X' has been
   renamed to 'services.Y'` means the systemd unit renamed too. Update the
   option, `systemd.services.X` overrides, `after`/`wants`, `systemctl` calls
-  in `services/**` (and `services/backup.nix`'s stop list), and `test.sh`.
+  in `services/**` (and `services/backup.nix`'s stop list), and `tests/live/`.
   `grep -rn "X\.service\|services\.X\|systemctl.*X" .`
 - **Upstream module gains its own sandboxing**: `conflicting definition
   values` for a `serviceConfig` hardening key (26.11: bazarr's `PrivateTmp`)
   where we merge `services/hardening.nix`. If upstream's settings are a
-  superset of ours (`test.sh` checks `NoNewPrivileges` and `ProtectProc`),
+  superset of ours (`tests/live/` checks `NoNewPrivileges` and `ProtectProc`),
   drop our import for that unit.
 - **Boot-loader changes**: `services/auto-update.nix` drives systemd-boot
   (`bootctl set-oneshot`/`set-default`). 26.11 renamed the entries from

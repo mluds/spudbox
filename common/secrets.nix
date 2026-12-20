@@ -14,7 +14,7 @@
 #    (the Plex token, Bazarr/Tautulli/Jellyseerr/Audiobookshelf keys).
 #  - third-party accounts only the owner can supply (REQUIRED_SECRETS below),
 #    deployed from the instance repo's secrets/ dir. spudbox-secrets warns
-#    about any that are missing; test.sh fails on them.
+#    about any that are missing; spudbox-test fails on them.
 let
   cfg = config.spudbox;
   inherit (cfg) secretsDir;
@@ -154,7 +154,7 @@ in
     };
   };
 
-  # For test.sh.
+  # For spudbox-test.
   environment.etc."spudbox/env".text = lib.concatLines [
     (lib.toShellVar "REQUIRED_SECRETS" required)
     (lib.toShellVar "GENERATED_SECRETS" (lib.attrNames generated))

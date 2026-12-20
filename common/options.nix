@@ -390,7 +390,7 @@ in
       type = types.listOf types.str;
       internal = true;
       readOnly = true;
-      description = "Enabled optional features, exported to test.sh as FEATURES.";
+      description = "Enabled optional features, exported to spudbox-test as FEATURES.";
     };
   };
 

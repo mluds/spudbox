@@ -1,7 +1,7 @@
 { config, lib, ... }:
 
 # /etc/spudbox/env: dirs, domain, enabled FEATURES and every `spudbox.*Port` as shell variables
-# (sonarrPort -> SONARR_PORT), so test.sh and deploy.sh don't hard-code them.
+# (sonarrPort -> SONARR_PORT), so spudbox-test and deploy.sh don't hard-code them.
 # `text` is a lines option, so other modules can append to it (see caddy.nix).
 let
   cfg = config.spudbox;

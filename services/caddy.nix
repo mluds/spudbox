@@ -156,6 +156,6 @@ in
     ) proxies;
   };
 
-  # For test.sh: the proxied subdomains.
+  # For spudbox-test: the proxied subdomains.
   environment.etc."spudbox/env".text = lib.toShellVar "CADDY_HOSTS" (lib.attrNames proxies);
 }

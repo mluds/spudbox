@@ -285,7 +285,7 @@ in
     };
   };
 
-  # For test.sh: the cards the dashboard should show, in order.
+  # For spudbox-test: the cards the dashboard should show, in order.
   environment.etc."spudbox/env".text = lib.toShellVar "HOMEPAGE_SERVICES" (
     lib.concatMap (
       group: lib.concatMap lib.attrNames (lib.head (lib.attrValues group))

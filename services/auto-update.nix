@@ -253,7 +253,7 @@ lib.mkIf cfg.enable {
   programs.ssh.knownHosts."github.com".publicKey =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
 
-  # For test.sh.
+  # For spudbox-test.
   environment.etc."spudbox/env".text = lib.concatLines [
     (lib.toShellVar "AUTO_UPDATE_REPOSITORY" cfg.repository)
     (lib.toShellVar "AUTO_UPDATE_BRANCH" cfg.branch)

@@ -108,7 +108,7 @@ new episodes keep arriving on their own.
   data disks and optionally copied off-site (S3 or Cloudflare R2), with a
   one-command restore. Your media files aren't backed up (see
   [Hardware](#hardware)).
-- **A health check.** `./deploy.sh test` runs about 250 checks: every app
+- **A health check.** `./deploy.sh test` runs the pytest suite. It checks that every app
   answers, logins are enforced, secrets are locked down, the disks are
   mounted, and the last backup is under two days old.
 - **Updates in one command.** `./deploy.sh update` moves to the newest
@@ -128,6 +128,12 @@ new episodes keep arriving on their own.
 ./deploy.sh update     # move flake.lock to the newest spudbox, then deploy
 ./deploy.sh ssh
 ```
+
+Nix installs pytest with the checks. Run `spudbox-test` on the server for
+the full suite, or select categories with `spudbox-test services backups`
+or `./deploy.sh test services backups`. Use `spudbox-test --help` for the
+list. Each FAIL line identifies the test and the command exits nonzero on
+failure. Unknown categories and runs with no applicable checks also fail.
 
 A deploy copies your working tree (uncommitted changes included) and streams
 `secrets/` into `/var/lib/secrets` (root-only), never into the Nix store. If a

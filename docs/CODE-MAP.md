@@ -32,7 +32,7 @@ enables them.
 | `module.nix` | Imports, base packages, nix GC (5 generations), SSH (keys only), sudo, firewall, users, IPv6 off (`networkmanager-ipv6-off` sets every wired NetworkManager profile to `ipv6.method=disabled`). `create-dirs` oneshot: media dirs (non-recursive), secrets perms, backup dir. Apps that use the pools get `RequiresMountsFor`. `spudbox-test`. |
 | `storage.nix` | Mounts the XFS data disks (`nofail`), pools them with mergerfs. `ensure-partition-*` formats a blank disk before its mount. hdparm udev rule. `smartd` on every disk (skips sleeping ones); with `pushover`, its warnings go out through `notify-failure@smartd`. |
 | `common/options.nix` | Every setting (`spudbox.*`) and its default; `spudbox.features`. The internal `revision` and `onFailure` are declared next to their code (`env.nix`, `notify.nix`). |
-| `common/env.nix` | `/etc/spudbox/env` for `test.sh` and `deploy.sh`. |
+| `common/env.nix` | `/etc/spudbox/env` for `spudbox-test` and `deploy.sh`. |
 | `common/secrets.nix` | `spudbox-secrets` (generates internal secrets, lists missing third-party ones), `spudbox-passwords`. Exports `REQUIRED_SECRETS`, `GENERATED_SECRETS`, `PASSWORD_SERVICES` (the web UIs with their own password). |
 | `common/helpers.nix` | The `helpers` module arg: `read-secret`, `wait-for-http`. |
 | `services/caddy.nix` | Reverse proxy per subdomain (`<name>` to `spudbox.<name>Port`), LAN-only (`remote_ip private_ranges`). `tls`: Cloudflare DNS-challenge wildcard cert (`caddy-config` writes the token env file) or `local_certs`. Sandboxed: only `CAP_NET_BIND_SERVICE`. |
@@ -61,7 +61,7 @@ enables them.
 | `services/servarr/bazarr.nix` + `bazarr-config.py` | Merges a YAML template into the config (providers from `subtitleProviders`; Bazarr keeps its own API key). Rewrites language profiles from `bazarr.languageProfiles`. |
 | `services/servarr/jellyseerr.nix` | seerr under a fixed user, sandboxed, config always in `/var/lib/jellyseerr/config`. First-run setup, Plex/arr links, Pushover. |
 | `services/servarr/spudbox-media.{nix,sh}` | `spudbox-media` (always installed; re-runs itself with sudo): `search` (Jellyseerr, with what the server has), `request` (Jellyseerr for new titles; for ones Radarr/Sonarr already have, monitors what's missing and searches there; clears a stale Jellyseerr entry first), `status` (Jellyseerr → Radarr/Sonarr + queue → Plex by TMDB guid), `queue`, `retry`, `rescan`. `DRY_RUN=1` prints changes instead of making them; it re-execs through `sudo env DRY_RUN=...` because sudo resets the environment (`spudbox-test` checks a dry run stays one). |
-| `test.sh` | About 250 server checks, gated on `FEATURES`. Installed as `spudbox-test`. |
+| `tests/live/` | Pytest suite packaged as `spudbox-test`. One module per category, configuration and API helpers in `probes.py`, alert-safe output in `runner.py` and `conftest.py`. |
 | `tests/vm.nix` | `checks.x86_64-linux.vm`: a fresh install of the template's settings in a VM, offline, with a blank data disk: secrets, disk format + pool, setup units, IPv6, Caddy with its CA, anonymous API refused, backup then `spudbox-restore`. Several minutes. |
 | `.github/workflows/check.yml` | CI on every push: lint, the two evaluation checks, the Caddy plugin build, the VM test (KVM). Also callable (`workflow_call` with a `ref`). |
 | `.github/workflows/update.yml` + `scripts/update*.sh` | Daily: `update.sh` runs `update-{nixpkgs,caddy,plex,homebridge,anibridge,claude-desktop}.sh` (one commit each, a failed one skipped) on the `update` branch, then `check.yml` on it, then `main` fast-forwards through the refs API. Pins: `flake.lock`, `services/{caddy,plex,homebridge,anibridge,claude-desktop}.json`. See CLAUDE.md "Pinned versions". |
@@ -181,7 +181,7 @@ enables them.
 - `~/deploy` on the server is not a git checkout, so `nixos-rebuild` copies
   all of it into the world-readable Nix store. That's why secrets must never
   land there.
-- `test.sh` reads every list it loops over from `/etc/spudbox/env`. The
+- `spudbox-test` reads every list it loops over from `/etc/spudbox/env`. The
   state-dir and sandboxed-unit lists stay hand-kept on purpose: they are what
   the tests assert.
 - A switch that changes a `*-config` unit re-runs it, and that restarts its
@@ -253,6 +253,7 @@ Newest first. Don't redo these.
 
 | Date | Commit | Change |
 | --- | --- | --- |
+| 2026-12-20 | (this commit) | Migrated all 12 live check categories to pytest. Reject unknown categories and missing oneshot units. The VM tests the installed command and failure reporting. |
 | 2026-12-20 | (this commit) | Codex Remote Control at boot with a per-user recovery timer. The VM exercises boot, recovery and intentional stop with an offline CLI stub. |
 | 2026-12-20 | (this commit) | Bazarr 1.6.3 renamed AnimeTosho to `animetosho_net`. Normalize the old `animetosho_xyz` option before configuring Bazarr, requiring AniDB credentials and checking the API. |
 | 2026-12-13 | (this commit) | Plex Live TV failed on every channel ("Couldn't find channel 5.1 URL for device", shown as "check your tuner or antenna") since ~2026-11-26: the router had moved the HDHomeRun to a new IP and Plex kept the old one. Plex finds tuners by a UDP broadcast to port 65001, and the device replies from 65001; conntrack can't tie a reply to a broadcast, so `nixos-fw` refused every reply (counted with a temporary rule: 18 dropped, while a unicast discovery got its answer) and Plex never saw the move. `plex.nix` accepts UDP from source port 65001 from private ranges (inserted at the top of `nixos-fw`). The owner's device URI was fixed by hand (instance log). `spudbox-test` checks the rule. |

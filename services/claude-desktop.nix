@@ -160,7 +160,7 @@ lib.mkIf cfg.enable {
     }
   ];
 
-  # For test.sh.
+  # For spudbox-test.
   environment.etc."spudbox/env".text = lib.concatLines [
     (lib.toShellVar "CLAUDE_DESKTOP_USER" user)
     (lib.toShellVar "CLAUDE_DESKTOP_HOME" home)

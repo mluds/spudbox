@@ -130,7 +130,13 @@ in
   environment.systemPackages = with pkgs; [
     # The checks a deploy runs (deploy.sh test): spudbox-test [CATEGORY...], as
     # a superuser (it uses sudo itself).
-    (writeShellScriptBin "spudbox-test" (builtins.readFile ./test.sh))
+    (writeScriptBin "spudbox-test" ''
+      #!${python3.withPackages (ps: [ ps.pytest ])}/bin/python3 -I
+      import sys
+      sys.path.insert(0, "${./tests/live}")
+      from runner import main
+      sys.exit(main())
+    '')
     vim
     xmlstarlet
     ed

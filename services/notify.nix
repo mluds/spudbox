@@ -8,7 +8,7 @@
 # The oneshots and timer jobs nobody watches:
 #  - with spudbox.pushover.enable, a Pushover alert when one fails, so a
 #    broken nightly backup or *-config run doesn't go unnoticed until someone
-#    runs test.sh. Units opt in with
+#    runs spudbox-test. Units opt in with
 #      onFailure = config.spudbox.onFailure;
 #    (media-fixup.nix does); the ones below are attached here. The message is
 #    the unit name plus the tail of its journal.
@@ -116,7 +116,7 @@ in
       };
     });
 
-    # For test.sh (none may be failed) and deploy.sh (restarts SETUP_UNITS
+    # For spudbox-test (none may be failed) and deploy.sh (restarts SETUP_UNITS
     # after a secret changed).
     environment.etc."spudbox/env".text = lib.concatLines [
       (lib.toShellVar "ALERT_UNITS" (setupUnits ++ jobUnits))

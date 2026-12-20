@@ -25,7 +25,7 @@ lib.mkIf cfg.enable {
 
   environment.localBinInPath = true;
 
-  # For test.sh.
+  # For spudbox-test.
   environment.etc."spudbox/env".text = lib.toShellVar "CLAUDE_SKILLS_DIR" "${home}/.claude/skills";
 
   systemd.tmpfiles.rules = [

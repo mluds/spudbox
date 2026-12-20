@@ -92,6 +92,14 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_unit("create-dirs.service")
         machine.succeed("test -d /mnt/storage1/data/media/movies")
 
+    with subtest("packaged pytest checks report success and propagate failures"):
+        summary = machine.succeed("spudbox-test storage").strip().splitlines()[-1]
+        assert summary.endswith(" passed, 0 failed") and not summary.startswith("0 passed")
+        machine.fail("spudbox-test unknown_category")
+        machine.succeed("sed 's|^BACKUP_DIR=.*|BACKUP_DIR=/missing-directory|' /etc/spudbox/env >/tmp/test-env")
+        failure = machine.fail("SPUDBOX_ENV=/tmp/test-env spudbox-test storage")
+        assert "FAIL" in failure and failure.strip().endswith("1 failed")
+
     with subtest("setup units that need no internet succeed"):
         for unit in ["sonarr-config", "radarr-config", "bazarr-config", "audiobookshelf-access",
                      "networkmanager-ipv6-off"]:
