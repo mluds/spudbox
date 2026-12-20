@@ -20,7 +20,7 @@ The server lists any required one that's missing:
 | `cloudflare/api-token` | `tls = "cloudflare"` (Zone:DNS:Edit on your domain) |
 | `opensubtitles/username`, `opensubtitles/password` | `subtitleProviders` has `opensubtitlescom` |
 | `assrt/api-token` | `subtitleProviders` has `assrt` |
-| `anidb/client`, `anidb/client-version` | `subtitleProviders` has `animetosho_xyz`: an AniDB HTTP API client's name (all lowercase) and version, registered at anidb.net under Projects, then "Add new version" |
+| `anidb/client`, `anidb/client-version` | `subtitleProviders` has `animetosho_net`: an AniDB HTTP API client's name (all lowercase) and version, registered at anidb.net under Projects, then "Add new version" |
 | `pushover/app-token`, `pushover/user-key` | `pushover.enable` |
 | `r2/s3-credentials.env` | `offsiteBackup.enable`; lines `AWS_ACCESS_KEY_ID=...` and `AWS_SECRET_ACCESS_KEY=...` |
 | `anilist/token` | `anibridge.enable`: an AniList access token (lasts a year; see docs/GUIDE.md, AniList sync) |

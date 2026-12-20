@@ -45,7 +45,7 @@ _:
     ];
 
     # Bazarr: "opensubtitlescom" (secrets/opensubtitles/{username,password}),
-    # "assrt" (secrets/assrt/api-token), "animetosho_xyz" for anime
+    # "assrt" (secrets/assrt/api-token), "animetosho_net" for anime
     # (secrets/anidb/{client,client-version}: an AniDB HTTP API client).
     subtitleProviders = [ ];
     # bazarr.languageProfiles = [ { name = "Default"; languages = [ "en" ]; } ];

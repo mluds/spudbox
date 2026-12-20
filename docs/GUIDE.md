@@ -59,7 +59,7 @@ turn Secure Boot off.
 | A usenet indexer (e.g. [NZBGeek](https://nzbgeek.info)) | How Sonarr and Radarr search usenet | Usually a small yearly fee |
 | Optional: [Cloudflare](https://www.cloudflare.com) DNS for your domain | Real HTTPS certificates. Without it the apps use spudbox's own certificate, which browsers warn about until you trust it | Free |
 | Optional: [OpenSubtitles](https://www.opensubtitles.com) | Subtitles in Bazarr | Free tier |
-| Optional: an [AniDB](https://anidb.net) account | Anime subtitles from AnimeTosho in Bazarr (`animetosho_xyz`): register an HTTP API client (Projects, then "Add new version"; name all lowercase, no key) | Free |
+| Optional: an [AniDB](https://anidb.net) account | Anime subtitles from AnimeTosho in Bazarr (`animetosho_net`): register an HTTP API client (Projects, then "Add new version"; name all lowercase, no key) | Free |
 | Optional: an S3 bucket (e.g. Cloudflare R2), [Pushover](https://pushover.net) | Off-site backups; failure alerts | Pay as you go; one-time app purchase |
 
 ### Your own computer
@@ -331,7 +331,7 @@ descriptions and defaults. The main ones:
 | `storageDrives`, `cacheDrives` | `[ ]` | Data disks, pooled with mergerfs at `/mnt/storage`, `/mnt/cache` |
 | `usenet.servers` | `[ ]` | Usenet servers in priority order |
 | `indexers` | `[ ]` | Newznab indexers for Sonarr and Radarr |
-| `subtitleProviders` | `[ ]` | `opensubtitlescom`, `assrt`, `animetosho_xyz` (anime) |
+| `subtitleProviders` | `[ ]` | `opensubtitlescom`, `assrt`, `animetosho_net` (anime) |
 | `bazarr.languageProfiles` | English | Subtitle languages |
 | `disableIPv6` | `true` | |
 | `pushover.enable` | off | Alerts when a setup unit, backup or timer job fails, or a disk reports a SMART problem |
