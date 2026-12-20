@@ -340,6 +340,14 @@ in
       };
     };
 
+    codex = {
+      enable = mkEnableOption "Codex Remote Control at boot (see docs/GUIDE.md for pairing and user privileges)";
+      user = mkOption {
+        type = types.str;
+        description = "Login user whose Codex account and pairing to use.";
+      };
+    };
+
     claudeCode = {
       enable = mkEnableOption ''
         Claude Code Remote Control as a service, so the server can be driven
@@ -395,6 +403,7 @@ in
     ++ lib.optional cfg.anibridge.enable "anibridge"
     ++ lib.optional cfg.autoUpdate.enable "auto-update"
     ++ lib.optional (cfg.autoUpdate.enable && cfg.autoUpdate.reboot) "auto-reboot"
+    ++ lib.optional cfg.codex.enable "codex"
     ++ lib.optional cfg.claudeCode.enable "claude-code"
     ++ lib.optional cfg.claudeDesktop.enable "claude-desktop"
     ++ lib.optional cfg.disableIPv6 "no-ipv6"

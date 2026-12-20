@@ -17,6 +17,26 @@ pkgs.testers.runNixOSTest {
         module
         ../template/spudbox.nix
       ];
+      # Simulate a paired CLI offline. Alice never logs in to this VM.
+      spudbox.codex = {
+        enable = true;
+        user = "alice";
+      };
+      nixpkgs.overlays = [
+        (_final: prev: {
+          codex = prev.writeShellScriptBin "codex" ''
+            case "$*" in
+              "login status") exit 0 ;;
+              "remote-control start") touch "$HOME/codex-running" ;;
+              "remote-control stop") rm -f "$HOME/codex-running" ;;
+              "app-server daemon version")
+                test -e "$HOME/codex-running" || exit 1
+                echo '{"status":"running"}' ;;
+              *) exit 1 ;;
+            esac
+          '';
+        })
+      ];
       spudbox.storageDrives = [
         {
           device = "/dev/vdb";
@@ -48,6 +68,17 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     machine.start()
     machine.wait_for_unit("multi-user.target")
+
+    with subtest("Codex starts without a login and recovers a missing daemon"):
+        machine.wait_until_succeeds("test -f /home/alice/codex-running", timeout=120)
+        ctl = "systemctl --user --machine=alice@.host"
+        machine.succeed(f"{ctl} is-active codex-remote-check.timer")
+        machine.succeed("rm /home/alice/codex-running")
+        machine.succeed(f"{ctl} start codex-remote-check.service")
+        machine.succeed("test -f /home/alice/codex-running")
+        machine.succeed(f"{ctl} stop codex-remote-control.service")
+        machine.succeed(f"{ctl} start codex-remote-check.service")
+        machine.fail("test -f /home/alice/codex-running")
 
     with subtest("internal secrets are generated, none required are missing"):
         machine.succeed("journalctl -u spudbox-secrets | grep -q 'All required secrets present'")

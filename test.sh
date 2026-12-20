@@ -158,6 +158,11 @@ test_services() {
   done
   if has homebridge; then check_service homebridge.service; fi
   if has anibridge; then check_service docker-anibridge.service; fi
+  if has codex; then
+    check "Codex Remote Control CLI" codex remote-control start --help
+    check "Codex boot service" test -f /etc/systemd/user/default.target.wants/codex-remote-control.service
+    check "Codex recovery timer" test -f /etc/systemd/user/timers.target.wants/codex-remote-check.timer
+  fi
   if has claude-desktop; then
     check_service claude-desktop.service
     check "Claude Desktop's VNC socket" sudo test -S "$CLAUDE_DESKTOP_RUN_DIR/vnc.sock"

@@ -257,6 +257,42 @@ the first deploy. For single files, `sudo restic-local snapshots` and
 `sudo restic-local restore latest --target /tmp/restore --include <path>`
 (`restic-r2` for the off-site copy).
 
+## Codex Remote Control
+
+Set `spudbox.codex = { enable = true; user = "alice"; };` with an existing
+Spudbox login user and deploy. Remote sessions have that user's privileges,
+including passwordless sudo for a superuser. Choose the account accordingly.
+
+For first setup, SSH in as that user. Run these commands in your own terminal.
+Skip login if `codex login status` already shows the right ChatGPT account.
+
+```bash
+codex login --device-auth
+systemctl --user start codex-remote-control.service
+codex remote-control pair
+```
+
+Complete the device login and approve the connection in your client. Use the
+short-lived pairing code for manual pairing if needed. Keep credentials, QR
+images and codes out of the repository and chat. Pairing state lives in the
+user's home. A new installation or revoked login may require fresh approval.
+
+The user manager starts at boot without an SSH session (linger). The service
+waits for an existing login and retries startup failures. Every two minutes
+a timer checks the daemon and asks the service to start it again if missing.
+An intentional `systemctl --user stop codex-remote-control` lasts until the
+next start or boot. Disable the option to remove automatic startup.
+
+```bash
+loginctl show-user "$USER" -p Linger
+systemctl --user is-active codex-remote-control.service codex-remote-check.timer
+codex app-server daemon version
+```
+
+Look for `Linger=yes`, both units active and daemon status `running`.
+The launcher normally shows `active (exited)`. Verify an actual connection
+from your paired client as well. The experimental CLI may change on updates.
+
 ## Claude Code on the server
 
 With `claudeCode.enable`, the server runs [Claude Code](https://claude.com/claude-code)
@@ -341,6 +377,7 @@ descriptions and defaults. The main ones:
 | `homebridge.enable` | off | HomeKit bridge in Docker |
 | `anibridge.enable` | off | Plex watch progress to AniList (see AniList sync) |
 | `anibridge.dryRun` | `false` | AniBridge only logs what it would change |
+| `codex.enable` | off | Codex Remote Control at boot as `codex.user` (see pairing above) |
 | `claudeCode.enable` | off | Claude Code Remote Control as a service (see its security note) |
 | `claudeDesktop.enable` | off | Claude Desktop and Chrome on a virtual display, for Claude to browse with (see its security note) |
 | `autoUpdate.enable` | off | Deploy the instance repository's newest commit nightly, test, roll back on failure (see Staying up to date) |

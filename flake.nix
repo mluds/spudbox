@@ -142,6 +142,10 @@
                     dummySwitches = [ "Example" ];
                   };
                   anibridge.enable = true;
+                  codex = {
+                    enable = true;
+                    user = "alice";
+                  };
                   claudeCode = {
                     enable = true;
                     user = "alice";

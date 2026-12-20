@@ -60,6 +60,7 @@ _:
     # mediaFixup.enable = true;      # fix Dolby Vision 5/8 videos (Intel iGPU)
     # homebridge.enable = true;      # HomeKit bridge
     # anibridge.enable = true;       # Plex watch progress to AniList; secrets/anilist/token
+    # codex = { enable = true; user = "alice"; }; # Remote Control, see docs/GUIDE.md
     # claudeCode = {                 # Claude Code Remote Control
     #   enable = true;
     #   user = "alice";
