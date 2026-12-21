@@ -6,12 +6,12 @@
   ...
 }:
 
-# Every 15 minutes, checks video files added to the library since the last run
-# and rewrites the ones some Plex clients can't play (see media-fixup.sh).
+# Watch the TV and movie directories for completed writes and imports
+# and rewrite files some Plex clients cannot play.
 # Dolby Vision profile 5 is re-encoded on the Intel iGPU, so this needs one
 # (spudbox.mediaFixup.enable; x86_64 only).
 #
-# ffmpeg parses downloaded (untrusted) files, so the timer runs it sandboxed
+# ffmpeg parses downloaded (untrusted) files, so the watcher runs it sandboxed
 # as its own user: only the media pool's data dir is writable, API keys
 # arrive via LoadCredential, and CAP_CHOWN alone lets it give a rewritten
 # file its original owner. `sudo media-fixup FILE` still runs as root.
@@ -49,7 +49,6 @@ let
 
   # Baked into the command so `sudo media-fixup FILE` works outside the unit.
   settings = gpuEnv // {
-    MEDIA_DIRS = toString mediaDirs;
     TV_DIR = "${storageDir}/data/media/tv";
     WORK_DIR = workDir;
     STATE_DIR = stateDir;
@@ -59,22 +58,30 @@ let
     PLEX_PORT = toString plexPort;
   };
 
-  mediaFixup = pkgs.writeShellApplication {
-    name = "media-fixup";
+  watcher = pkgs.callPackage ./media-fixup { };
+  rescan = pkgs.writeShellApplication {
+    name = "media-rescan";
     runtimeInputs = with pkgs; [
-      ffmpeg-full
       curl
       jq
       xmlstarlet
       coreutils
-      findutils
-      gnugrep
-      gnused
       helpers
+    ];
+    text = builtins.readFile ./media-rescan.sh;
+  };
+  mediaFixup = pkgs.writeShellApplication {
+    name = "media-fixup";
+    runtimeInputs = [
+      pkgs.ffmpeg-full
+      rescan
     ];
     text =
       lib.concatLines (lib.mapAttrsToList (n: v: "export ${n}=${lib.escapeShellArg v}") settings)
-      + builtins.readFile ./media-fixup.sh;
+      + ''
+        umask 077
+        exec ${lib.getExe watcher} "$@"
+      '';
   };
 in
 lib.mkIf cfg.mediaFixup.enable {
@@ -101,7 +108,9 @@ lib.mkIf cfg.mediaFixup.enable {
 
     services.media-fixup = {
       description = "Make new video files playable on every Plex client";
+      wantedBy = [ "multi-user.target" ];
       after = [
+        "create-dirs.service"
         "plex.service"
         "sonarr.service"
         "radarr.service"
@@ -109,7 +118,9 @@ lib.mkIf cfg.mediaFixup.enable {
       unitConfig.RequiresMountsFor = [ storageDir ];
       inherit (cfg) onFailure;
       serviceConfig = import ./hardening.nix // {
-        Type = "oneshot";
+        Type = "exec";
+        Restart = "on-failure";
+        RestartSec = "30s";
         User = "media-fixup";
         Group = "media";
         StateDirectory = "media-fixup";
@@ -131,7 +142,7 @@ lib.mkIf cfg.mediaFixup.enable {
           "render"
           "video"
         ];
-        ExecStart = lib.getExe mediaFixup;
+        ExecStart = "${lib.getExe mediaFixup} --watch ${lib.escapeShellArgs mediaDirs}";
         Nice = 10;
         IOSchedulingClass = "idle";
       };
@@ -155,14 +166,6 @@ lib.mkIf cfg.mediaFixup.enable {
       + lib.optionalString cfg.pushover.enable ''
         systemctl start --no-block notify-failure@media-unreadable.service
       '';
-    };
-
-    timers.media-fixup = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "10min";
-        OnUnitInactiveSec = "15min";
-      };
     };
   };
 }

@@ -31,8 +31,7 @@ if "hdd-spindown" in features:
     services.extend(["drive-status-http", "drive-wake-trace"])
     timers.append("check-drive-status")
 if "media-fixup" in features:
-    jobs.append("media-fixup")
-    timers.append("media-fixup")
+    services.append("media-fixup")
 
     def test_unreadable_path():
         run("systemctl", "is-active", "--quiet", "media-unreadable.path")

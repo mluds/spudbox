@@ -164,7 +164,7 @@ lib.mkIf cfg.hddSpindown.enable {
   # drive-wakes [--since WHEN]: what woke the disks (sudo: reads the journal)
   environment.systemPackages = [ wakesCommand ];
 
-  # Keep the pool's directory tree cached. media-fixup's 15-minute find reads
+  # Keep the pool's directory tree cached. Directory lookups read
   # it from memory, but streaming fills the page cache charged to the
   # mergerfs mount, and reclaiming that can drop the tree's inodes with it:
   # the next find then woke the disk (1-2 times a day, after evening

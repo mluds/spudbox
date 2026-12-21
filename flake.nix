@@ -176,6 +176,7 @@
           };
 
           all-features = evaluates "spudbox-all-features-eval" allFeatures;
+          media-fixup = pkgs.callPackage ./services/media-fixup { };
 
           # Built, not just evaluated: its pinned hash breaks whenever nixpkgs
           # moves Caddy (scripts/update-caddy.sh recomputes it).

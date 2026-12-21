@@ -37,7 +37,7 @@ check "nixfmt (${#nix_files[@]} files; fix: nixfmt \$(find . -name '*.nix'))" \
 
 printf "\n\033[1m── Shell ──\033[0m\n"
 # Scripts built with writeShellApplication are also checked at build time;
-# these run as-is (template/deploy.sh, ...). media-fixup.sh has no shebang.
+# these run as-is (template/deploy.sh, ...). media-rescan.sh has no shebang.
 check "shellcheck (${#sh_files[@]} files)" shellcheck --shell=bash "${sh_files[@]}"
 
 printf "\n\033[1m── Python ──\033[0m\n"

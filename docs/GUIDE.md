@@ -360,6 +360,19 @@ reach the display (it needs the cookie in `/run/claude-desktop/Xauthority`)
 or the VNC socket. `journalctl -u claude-desktop` has the logs; the app's own
 are in `~/.config/Claude/logs`.
 
+## Automatic video fixes
+
+With `mediaFixup.enable`, a Rust service watches TV and movie directories
+through inotify. It handles completed writes, moves, hard links and imported
+folders, waiting three seconds for events to settle. FFmpeg converts Dolby
+Vision profile 5 to HDR10, strips profile 8 and cleans embedded SRT font tags.
+Rewrites trigger library refreshes.
+
+The watcher registers directories at startup and leaves existing files alone.
+There is no periodic scan. Use `sudo media-fixup "/path/to/video.mkv"` for
+imports missed during downtime or made directly on an underlying disk.
+Use `journalctl -u media-fixup` to check activity and processing errors.
+
 ## Settings reference
 
 All options are in [`common/options.nix`](../common/options.nix), with
