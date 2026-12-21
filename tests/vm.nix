@@ -62,7 +62,17 @@ pkgs.testers.runNixOSTest {
         "f /var/lib/secrets/plex/username 0600 root root - test"
         "f /var/lib/secrets/plex/password 0600 root root - test"
       ];
-      systemd.services.spudbox-secrets.after = [ "systemd-tmpfiles-setup.service" ];
+      systemd.services = {
+        spudbox-secrets.after = [ "systemd-tmpfiles-setup.service" ];
+        # No plex.tv token offline. Skip the dashboard so the backup can
+        # exercise a successful app restart followed by retention.
+        homepage-dashboard.unitConfig.ConditionPathExists = "/var/lib/secrets/plex/token";
+        restic-backups-local.preStart = lib.mkAfter ''
+          if [ -e /run/fail-backup ]; then
+            echo /missing-input >/run/restic-backups-local/includes
+          fi
+        '';
+      };
     };
 
   testScript = ''
@@ -131,17 +141,31 @@ pkgs.testers.runNixOSTest {
         assert failure.count("FAIL") == 2 and failure.strip().endswith("0 passed, 2 failed")
 
     with subtest("a nightly backup, then spudbox-restore puts the state back"):
-        # The unit itself ends failed here: restarting the apps afterwards
-        # includes homepage, which can't start offline (no Plex token). That
-        # alert is right on a real server; here only the snapshot matters.
-        machine.execute("systemctl start restic-backups-local.service")
+        # Hold the same shared lock as the freshness probe. Apps must be
+        # back up by the time the pruning step waits for exclusive access.
+        machine.succeed("systemd-run --unit=hold-prune --setenv=PATH=/run/current-system/sw/bin:/bin flock -s /run/spudbox-restic-local.lock "
+                        "sh -c 'touch /run/holding-lock; exec sleep 180'")
+        machine.wait_until_succeeds("test -e /run/holding-lock", timeout=15)
+        machine.succeed("systemctl start --no-block restic-backups-local")
+        machine.wait_until_succeeds(
+            "pid=$(systemctl show -p MainPID --value restic-backups-local); "
+            "grep -qx flock /proc/$pid/comm", timeout=120)
+        machine.succeed("systemctl is-active sonarr.service")
+        machine.succeed("systemctl stop hold-prune")
+        machine.wait_until_succeeds("systemctl show -p ActiveState --value restic-backups-local | grep -qx inactive")
+        machine.succeed("spudbox-test backups")
         machine.succeed("test \"$(restic-local snapshots --json | jq length)\" -ge 1")
-        machine.wait_for_unit("sonarr.service")
         machine.succeed("touch /var/lib/sonarr/after-the-backup")
         machine.succeed("timeout 900 spudbox-restore --yes", timeout=960)
         machine.fail("test -e /var/lib/sonarr/after-the-backup")
         machine.wait_for_unit("sonarr.service")
         machine.wait_for_unit("sonarr-config.service", timeout=600)
         machine.succeed("test \"$(stat -c %U /var/lib/sonarr/.config/NzbDrone/config.xml)\" = sonarr")
+
+    with subtest("a failed snapshot still restarts the apps"):
+        machine.succeed("touch /run/fail-backup")
+        machine.fail("systemctl start restic-backups-local")
+        machine.succeed("systemctl is-active sonarr.service")
+        machine.fail("test -e /run/restic-backups-local/apps-stopped")
   '';
 }

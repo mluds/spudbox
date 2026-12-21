@@ -37,6 +37,8 @@ let
   ]
   ++ lib.optional cfg.anibridge.enable "docker-anibridge";
 
+  restartMarker = "/run/restic-backups-local/apps-stopped";
+  startApps = "${pkgs.systemd}/bin/systemctl start ${toString stoppedServices}";
   pruneOpts = [
     "--keep-daily 7"
     "--keep-weekly 4"
@@ -166,7 +168,7 @@ in
   services.restic.backups = {
     local = {
       repository = localRepo;
-      inherit passwordFile pruneOpts;
+      inherit passwordFile;
       initialize = true;
       createWrapper = true;
       paths = [ "/var/lib" ];
@@ -195,11 +197,12 @@ in
       backupPrepareCommand = ''
         ${pkgs.coreutils}/bin/mkdir -p ${backupDir}
         ${pkgs.coreutils}/bin/chmod 700 ${backupDir}
-        ${pkgs.systemd}/bin/systemctl stop ${toString stoppedServices}
       '';
-      # Runs as ExecStopPost, so services come back even if the backup fails.
+      # ExecStopPost also runs after a failed or interrupted snapshot.
       backupCleanupCommand = ''
-        ${pkgs.systemd}/bin/systemctl start ${toString stoppedServices}
+        if [ -e ${restartMarker} ]; then
+          ${startApps}
+        fi
       '';
       timerConfig = {
         OnCalendar = "*-*-* 02:30:00";
@@ -227,10 +230,29 @@ in
     };
   };
 
+  # Only root should be able to block local retention by holding this lock.
+  systemd.tmpfiles.rules = [ "f /run/spudbox-restic-local.lock 0600 root root -" ];
+
   systemd.services = {
     restic-backups-local = {
       # /mnt/storage is mounted nofail; never back up onto the NVMe by accident.
       unitConfig.RequiresMountsFor = [ backupDir ];
+      # NixOS prepares the repo in ExecStartPre. Stop only for its backup
+      # command, then restart before retention. Keep pruning in this oneshot
+      # so failures alert and the R2 copy never races a scheduled prune.
+      serviceConfig.ExecStart = lib.mkMerge [
+        (lib.mkBefore [
+          "${pkgs.coreutils}/bin/touch ${restartMarker}"
+          "${pkgs.systemd}/bin/systemctl stop ${toString stoppedServices}"
+        ])
+        (lib.mkAfter [
+          startApps
+          "${pkgs.coreutils}/bin/rm -f ${restartMarker}"
+          "${restic} unlock"
+          # The read-only age probe takes the shared side of this lock.
+          "${pkgs.util-linux}/bin/flock /run/spudbox-restic-local.lock ${restic} forget --prune ${toString pruneOpts}"
+        ])
+      ];
       onSuccess = lib.optional cfg.offsiteBackup.enable "restic-backups-r2.service";
     };
     restic-backups-r2 = lib.mkIf cfg.offsiteBackup.enable {

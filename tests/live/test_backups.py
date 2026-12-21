@@ -6,9 +6,27 @@ from probes import ProbeError, check_job, features, properties, run
 
 
 def snapshots_for(repo):
-    return json.loads(
-        run("sudo", "restic-" + repo, "snapshots", "--latest", "1", "--json", timeout=120)
-    )
+    listing = ("restic-" + repo, "snapshots", "--latest", "1", "--json")
+    if repo == "local":
+        # A normal listing fsyncs a repository lock, waking even a fully
+        # cached HDD. Serialize with scheduled pruning using a lock on /run.
+        # Retry an inconclusive read under Restic's own lock (manual maintenance).
+        try:
+            data = run(
+                "sudo",
+                "flock",
+                "--shared",
+                "--no-fork",
+                "/run/spudbox-restic-local.lock",
+                *listing,
+                "--no-lock",
+                timeout=120,
+            )
+            if snapshots := json.loads(data):
+                return snapshots
+        except (ProbeError, json.JSONDecodeError):
+            pass
+    return json.loads(run("sudo", *listing, timeout=120))
 
 
 @pytest.mark.parametrize("repo", ["local", "r2"] if "offsite-backup" in features else ["local"])

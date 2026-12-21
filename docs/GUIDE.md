@@ -212,9 +212,12 @@ To have your server follow by itself:
 Every night at 04:30 (`autoUpdate.time`) the server fetches the branch and,
 if it moved, deploys it the way `./deploy.sh` does, minus secrets (they stay
 as you last deployed them). It waits up to three hours for Plex streams to
-end, runs `spudbox-test`, and rolls back if that fails; a commit that failed
-isn't tried again. With `pushover`, a failure sends an alert. `journalctl -u
-spudbox-auto-update` shows what it did.
+end. Both the updater and `deploy.sh` wait for the apps in parallel for
+up to five minutes. The updater retries a failed `spudbox-test` after 10, 30
+and 120 seconds from the first failure, skipping early retries if a check
+takes longer. If the suite still fails, the updater rolls back and skips
+that commit on future runs. With `pushover`, a failure sends an alert.
+`journalctl -u spudbox-auto-update` shows what it did.
 
 It only moves forward along the branch. If you deployed uncommitted changes
 or a commit that isn't on it, it leaves the server alone, and alerts after
@@ -238,11 +241,13 @@ cycle, and the reboot ends any Claude Code session on the server. `journalctl
 
 ## Backups and restores
 
-`restic-backups-local` runs nightly at 02:30: it stops the apps, backs up
-`/var/lib` (app configs and databases, minus caches and logs) to
-`<storageDir>/backups/restic` on the data disks, and starts them again. With
-`offsiteBackup`, the snapshots are then copied to your S3/R2 bucket, pruned
-and checked. Media isn't backed up.
+At 02:30 each night, `restic-backups-local` prepares the repository on
+the data disks at `<storageDir>/backups/restic`. It stops the apps while
+it snapshots `/var/lib` (app configs and databases, minus caches and logs).
+It restarts them even if the snapshot fails. On success it prunes old
+snapshots with the apps running. With `offsiteBackup`, Restic then copies
+the snapshots to your S3/R2 bucket, prunes the bucket and checks it.
+Media isn't backed up.
 
 Both repositories are encrypted with `/var/lib/secrets/restic/password`.
 **Copy it into your password manager**: without it nothing can be restored.

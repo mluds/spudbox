@@ -33,9 +33,16 @@ let
   # Only the nightly run reboots, and only with autoUpdate.reboot.
   rebootIfDue = lib.optionalString cfg.reboot "reboot_if_due";
 
+  waitForApps = pkgs.writeShellApplication {
+    name = "wait-for-apps";
+    runtimeInputs = [ pkgs.curl ];
+    text = builtins.readFile ../template/wait-for-apps.sh;
+  };
+
   script = pkgs.writeShellApplication {
     name = "spudbox-auto-update";
     runtimeInputs = with pkgs; [
+      waitForApps
       coreutils
       curl
       jq
@@ -68,19 +75,6 @@ let
         return 1
       }
 
-      # As ./deploy.sh: wait for the apps (a switch or boot starts them).
-      wait_for_apps() {
-        local path code
-        # shellcheck disable=SC1091
-        source /etc/spudbox/env
-        for path in "$TAUTULLI_PORT" "$BAZARR_PORT" "$SONARR_PORT" "$RADARR_PORT" "$JELLYSEERR_PORT" "$SABNZBD_PORT" "$PLEX_PORT/identity"; do
-          for _ in $(seq 60); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 "http://localhost:$path") || true
-            [ "$code" != "000" ] && break
-            sleep 5
-          done
-        done
-      }
       # spudbox-test needs a login PATH: sudo (a setuid wrapper), curl, jq, ...
       run_tests() {
         PATH=/run/wrappers/bin:/run/current-system/sw/bin:$PATH \
@@ -88,6 +82,29 @@ let
       }
       test_summary() { tail -n 1 "$RUNTIME_DIRECTORY/test.log" | sed 's/\x1b\[[0-9;]*m//g' | xargs; }
       test_failures() { grep -a FAIL "$RUNTIME_DIRECTORY/test.log" | sed 's/\x1b\[[0-9;]*m//g' || true; }
+
+      # Retry early for slow starters. Keep the old final grace period
+      # (120s after a switch, 240s after a reboot) and run the full suite
+      # on every attempt. Offsets are relative to the first failed run.
+      validate() {
+        local start offset delay
+        wait-for-apps
+        run_tests && return 0
+        start=$SECONDS
+        for offset in 10 30 120 "$@"; do
+          delay=$((start + offset - SECONDS))
+          # A slow probe may have consumed an intermediate retry already.
+          if (( delay <= 0 && offset < 120 )); then continue; fi
+          test_failures
+          if (( delay > 0 )); then
+            echo "Retrying spudbox-test in ''${delay}s."
+            sleep "$delay"
+          fi
+          run_tests && return 0
+        done
+        test_failures
+        return 1
+      }
 
       # What only a reboot brings in.
       boot_parts() { readlink -f "$1/kernel" "$1/kernel-modules" "$1/initrd"; }
@@ -155,12 +172,10 @@ let
           echo "It won't reboot onto it again by itself; a reboot by hand tries it again (it's the default entry)."
           exit 1
         fi
-        wait_for_apps
-        if run_tests || { sleep 120 && run_tests; } || { sleep 120 && run_tests; }; then
+        if validate 240; then
           echo "Rebooted onto Linux $version; $(test_summary)."
           exit 0
         fi
-        test_failures
         echo "spudbox-test failed after rebooting onto Linux $version. The previous system is in the boot menu."
         exit 1
       }
@@ -233,14 +248,11 @@ let
         exit 1
       fi
 
-      # Test, once more after a pause if the apps were still settling.
-      wait_for_apps
-      if run_tests || { sleep 120 && run_tests; }; then
+      if validate; then
         echo "Updated to ''${new:0:7}; $(test_summary)."
         ${rebootIfDue}
         exit 0
       fi
-      test_failures
       rollback
       echo "spudbox-test failed on ''${new:0:7}."
       exit 1

@@ -52,7 +52,8 @@ before any cleanup, hardening, or review, and keep it current:
 - `tests/vm.nix`: the VM test of a fresh install (see "Verifying a change").
 - `template/`: a new instance (flake, example `spudbox.nix`, placeholder
   `hardware.nix`, `deploy.sh`, `deploy.env`, `secrets/README.md`). Instances
-  copy `deploy.sh`; changes to it reach them only when they copy it again.
+  copy `deploy.sh` and `wait-for-apps.sh` together. The auto-updater packages
+  the same readiness script.
 
 ### Script conventions
 

@@ -147,6 +147,10 @@ override_flags() {
 }
 
 rebuild() {
+  if [ ! -r "$SCRIPT_DIR/wait-for-apps.sh" ]; then
+    echo "Copy wait-for-apps.sh from the template alongside deploy.sh." >&2
+    exit 1
+  fi
   echo "Rebuilding NixOS configuration..."
   # Exit 4: the new system is active, but some units failed to start (e.g.
   # the Plex-dependent ones before Plex is set up). Carry on, so the setup
@@ -166,15 +170,7 @@ rebuild() {
       sudo rm -f /run/spudbox-secrets-changed
     fi'
   echo "Waiting for services to start..."
-  # shellcheck disable=SC2016 # expanded on the server, from its /etc/spudbox/env
-  $SSH 'source /etc/spudbox/env
-    for path in "$TAUTULLI_PORT" "$BAZARR_PORT" "$SONARR_PORT" "$RADARR_PORT" "$JELLYSEERR_PORT" "$SABNZBD_PORT" "$PLEX_PORT/identity"; do
-      for _ in $(seq 1 60); do
-        code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 "http://localhost:$path" 2>/dev/null) || true
-        [ "$code" != "000" ] && break
-        sleep 5
-      done
-    done'
+  $SSH 'bash -s' < "$SCRIPT_DIR/wait-for-apps.sh"
 }
 
 run_tests() {
