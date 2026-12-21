@@ -6,9 +6,9 @@ from probes import api, domain, env, features, run, secrets
 
 if "auto-update" in features:
 
-    def test_update_deploy_key():
+    def check_deploy_key():
         ssh = f"ssh -i {secrets}/auto-update/deploy-key -o IdentitiesOnly=yes -o BatchMode=yes"
-        run(
+        return run(
             "sudo",
             "env",
             "GIT_SSH_COMMAND=" + ssh,
@@ -18,6 +18,12 @@ if "auto-update" in features:
             env["AUTO_UPDATE_REPOSITORY"],
             "refs/heads/" + env["AUTO_UPDATE_BRANCH"],
         )
+
+    @pytest.mark.slow
+    @pytest.mark.probe(func=check_deploy_key)
+    def test_update_deploy_key(probe):
+        # git ls-remote --exit-code must find the configured branch.
+        assert probe
 
 
 @pytest.mark.parametrize("app", ["radarr", "sonarr"])

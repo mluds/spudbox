@@ -31,6 +31,9 @@ def load_env(path):
     return result
 
 
+# pytest changes PYTEST_CURRENT_TEST between phases. Pass an explicit environment
+# to every subprocess so a concurrent exec never reads a changing environ.
+child_env = os.environ.copy()
 env = load_env(os.environ.get("SPUDBOX_ENV", "/etc/spudbox/env"))
 features = set(env["FEATURES"])
 secrets = Path(env["SECRETS_DIR"])
@@ -42,7 +45,7 @@ def run(*args, allowed=(0,), extra=None, merge=False, timeout=30):
         args,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT if merge else subprocess.DEVNULL,
-        env=os.environ | (extra or {}),
+        env=child_env | (extra or {}),
         timeout=timeout,
         check=False,
     )
@@ -157,6 +160,7 @@ def caddy(app, path="/"):
             f"https://{host}{path}",
         ],
         input=ca,
+        env=child_env,
         text=True,
         capture_output=True,
         timeout=10,
@@ -170,13 +174,32 @@ def properties(unit, *names):
     return dict(line.split("=", 1) for line in lines.splitlines())
 
 
+@cache
+def sockets(proto):
+    by_port = {}
+    for line in run("ss", f"-{proto}lnH").splitlines():
+        number = line.split()[3].rsplit(":", 1)[1]
+        by_port.setdefault(number, []).append(line)
+    return by_port
+
+
 def listening(number, proto="t"):
-    return run("ss", f"-{proto}lnH", f"sport = :{number}")
+    return "\n".join(sockets(proto).get(str(number), []))
 
 
-def check_job(unit):
+def states(units):
+    output = run("systemctl", "show", "--property=Id,LoadState,ActiveState", "--", *units)
+    result = {}
+    for block in output.split("\n\n"):
+        state = dict(line.split("=", 1) for line in block.splitlines())
+        result[state["Id"]] = state
+    return result
+
+
+def check_job(unit, state=None):
     # Successful timer jobs can be inactive. is-failed alone also returns
     # nonzero for an unknown unit, so require systemd to have loaded it.
-    state = properties(unit, "LoadState", "ActiveState")
+    if state is None:
+        state = properties(unit, "LoadState", "ActiveState")
     if state["LoadState"] != "loaded" or state["ActiveState"] == "failed":
         raise ProbeError(f"{unit} {state['LoadState']} / {state['ActiveState']}")

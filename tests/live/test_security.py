@@ -1,4 +1,5 @@
 import re
+from functools import cache, partial
 from pathlib import Path
 
 import pytest
@@ -9,8 +10,8 @@ def stat(path):
     return run("sudo", "stat", "-c", "%a %U:%G", path)
 
 
-def test_secrets_private():
-    assert not run(
+def exposed_secret():
+    return run(
         "sudo",
         "find",
         secrets,
@@ -31,21 +32,32 @@ def test_secrets_private():
     )
 
 
-def test_secret_directory():
-    assert stat(secrets) == "700 root:root"
+@pytest.mark.probe(func=exposed_secret)
+def test_secrets_private(probe):
+    assert not probe
 
 
-def test_no_plaintext_logins():
-    assert not run(
+@pytest.mark.probe(func=partial(stat, secrets))
+def test_secret_directory(probe):
+    assert probe == "700 root:root"
+
+
+def plaintext_login():
+    return run(
         "sudo", "find", secrets, "-path", str(secrets / "users/*/plaintext"), "-print", "-quit"
     )
 
 
-def test_backup_credentials():
+@pytest.mark.probe(func=plaintext_login)
+def test_no_plaintext_logins(probe):
+    assert not probe
+
+
+def exposed_backup_credential():
     dirs = [secrets / "restic"]
     if "offsite-backup" in features:
         dirs.append(secrets / "r2")
-    assert not run(
+    return run(
         "sudo",
         "find",
         *dirs,
@@ -64,10 +76,18 @@ def test_backup_credentials():
     )
 
 
-def test_secret_setup():
-    assert "MISSING" not in run(
-        "sudo", "journalctl", "-b", "-u", "spudbox-secrets", "-o", "cat", "--no-pager"
-    )
+@pytest.mark.probe(func=exposed_backup_credential)
+def test_backup_credentials(probe):
+    assert not probe
+
+
+def setup_log():
+    return run("sudo", "journalctl", "-b", "-u", "spudbox-secrets", "-o", "cat", "--no-pager")
+
+
+@pytest.mark.probe(func=setup_log)
+def test_secret_setup(probe):
+    assert "MISSING" not in probe
 
 
 if "claude-desktop" in features:
@@ -93,8 +113,7 @@ if "claude-desktop" in features:
         assert run("sudo", "stat", "-c", "%a %U", directory) == "700 " + user
 
 
-@pytest.mark.parametrize("account", ["sabnzbd", "plex"])
-def test_state_isolation(account):
+def readable_state(account):
     names = {
         "plex",
         "plexpy",
@@ -110,7 +129,7 @@ def test_state_isolation(account):
     paths = ["/var/lib/" + name for name in sorted(names - {account})]
     # Permission denied on a private directory is expected.
     run("sudo", "-u", account, "true")
-    assert not run(
+    return run(
         "sudo",
         "-u",
         account,
@@ -125,9 +144,20 @@ def test_state_isolation(account):
     )
 
 
-def test_unique_passwords():
+@pytest.mark.parametrize("account", ["sabnzbd", "plex"])
+@pytest.mark.probe(func=readable_state)
+def test_state_isolation(account, probe):
+    assert not probe
+
+
+def unique_passwords():
     passwords = [secret(service + "/password") for service in env["PASSWORD_SERVICES"]]
-    assert len(set(passwords)) == len(passwords)
+    return len(set(passwords)) == len(passwords)
+
+
+@pytest.mark.probe(func=unique_passwords)
+def test_unique_passwords(probe):
+    assert probe
 
 
 def test_homepage_read_only():
@@ -192,8 +222,9 @@ if "tls-cloudflare" in features:
         status, data, _ = request("caddy-admin", "/config/")
         assert status == 200 and secret("cloudflare/api-token").encode() not in data
 
-    def test_caddy_environment():
-        assert stat("/run/caddy-config/caddy.env") == "600 root:root"
+    @pytest.mark.probe(func=partial(stat, "/run/caddy-config/caddy.env"))
+    def test_caddy_environment(probe):
+        assert probe == "600 root:root"
 
 
 if env["USENET_SERVERS"]:
@@ -207,8 +238,9 @@ def test_sabnzbd_https_disabled():
     assert not listening(8090)
 
 
-def test_sabnzbd_config():
-    assert stat("/var/lib/sabnzbd/sabnzbd.ini") == "600 sabnzbd:media"
+@pytest.mark.probe(func=partial(stat, "/var/lib/sabnzbd/sabnzbd.ini"))
+def test_sabnzbd_config(probe):
+    assert probe == "600 sabnzbd:media"
 
 
 images = {
@@ -217,28 +249,39 @@ images = {
 }
 
 
+def docker_image(app):
+    return run("sudo", "docker", "inspect", app, "--format", "{{.Config.Image}}")
+
+
 @pytest.mark.parametrize("app", sorted(images.keys() & features))
-def test_docker_pin(app):
-    image = run("sudo", "docker", "inspect", app, "--format", "{{.Config.Image}}")
+@pytest.mark.probe(func=docker_image)
+def test_docker_pin(app, probe):
+    image = probe
     assert re.fullmatch(images[app] + "@sha256:[a-f0-9]{64}", image)
 
 
 if "anibridge" in features:
 
-    def test_anibridge_config():
-        assert stat("/var/lib/anibridge/config.yaml") == "600 anibridge:anibridge"
+    @pytest.mark.probe(func=partial(stat, "/var/lib/anibridge/config.yaml"))
+    def test_anibridge_config(probe):
+        assert probe == "600 anibridge:anibridge"
+
+
+@cache
+def firewall(tool):
+    return run("sudo", tool, "-S", "nixos-fw", allowed=(0, 1) if tool == "ip6tables" else (0,))
 
 
 def test_homebridge_firewall():
     for tool in ["iptables", "ip6tables"]:
-        rules = run("sudo", tool, "-S", "nixos-fw", allowed=(0, 1) if tool == "ip6tables" else (0,))
+        rules = firewall(tool)
         assert f"--dport {port('homebridge')} " not in rules
 
 
 def test_tuner_discovery():
     assert re.search(
         r"-s 192\.168\.0\.0/16 .*--sport 65001 -j nixos-fw-accept",
-        run("sudo", "iptables", "-S", "nixos-fw"),
+        firewall("iptables"),
     )
 
 

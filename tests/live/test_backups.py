@@ -5,12 +5,18 @@ import pytest
 from probes import ProbeError, check_job, features, properties, run
 
 
+def snapshots_for(repo):
+    return json.loads(
+        run("sudo", "restic-" + repo, "snapshots", "--latest", "1", "--json", timeout=120)
+    )
+
+
 @pytest.mark.parametrize("repo", ["local", "r2"] if "offsite-backup" in features else ["local"])
 class TestBackup:
-    def test_fresh_snapshot(self, repo):
-        snapshots = json.loads(
-            run("sudo", "restic-" + repo, "snapshots", "--latest", "1", "--json", timeout=120)
-        )
+    @pytest.mark.slow
+    @pytest.mark.probe(func=snapshots_for)
+    def test_fresh_snapshot(self, repo, probe):
+        snapshots = probe
         if not snapshots:
             raise ProbeError("no snapshots")
         age = datetime.now(UTC) - datetime.fromisoformat(snapshots[-1]["time"])

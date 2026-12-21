@@ -121,6 +121,15 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test \"$(curl -s -o /dev/null -w '%{http_code}' localhost:8989/api/v3/system/status)\" = 401")
         machine.succeed("ss -tlnH 'sport = :8989' | awk '{print $4}' | grep -qx '127.0.0.1:8989'")
 
+    with subtest("concurrent probes preserve category selection and failures"):
+        machine.succeed("cp /etc/spudbox/env /tmp/probe-env && echo 'declare -a CADDY_HOSTS=(sonarr radarr)' >>/tmp/probe-env")
+        command = "SPUDBOX_ENV=/tmp/probe-env spudbox-test caddy"
+        machine.wait_until_succeeds(command, timeout=60)
+        assert machine.succeed(command).strip().endswith("2 passed, 0 failed")
+        machine.succeed("echo 'DOMAIN=wrong.invalid' >>/tmp/probe-env")
+        failure = machine.fail(command)
+        assert failure.count("FAIL") == 2 and failure.strip().endswith("0 passed, 2 failed")
+
     with subtest("a nightly backup, then spudbox-restore puts the state back"):
         # The unit itself ends failed here: restarting the apps afterwards
         # includes homepage, which can't start offline (no Plex token). That

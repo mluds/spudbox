@@ -253,6 +253,7 @@ Newest first. Don't redo these.
 
 | Date | Commit | Change |
 | --- | --- | --- |
+| 2026-12-20 | (this commit) | Overlap independent live probes with up to eight threads. Batch systemd states, listening sockets and secret file sizes per invocation. Keep per-case pytest reports in collection order. |
 | 2026-12-20 | (this commit) | Replace the media-fixup timer with a Rust inotify service. Watch new directories and files, verify FFmpeg results, preserve existing destinations and support manual runs. The media-fixup flake check exercises real file events and a subtitle remux. |
 | 2026-12-20 | (this commit) | Migrated all 12 live check categories to pytest. Reject unknown categories and missing oneshot units. The VM tests the installed command and failure reporting. |
 | 2026-12-20 | (this commit) | Codex Remote Control at boot with a per-user recovery timer. The VM exercises boot, recovery and intentional stop with an offline CLI stub. |

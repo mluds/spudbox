@@ -82,6 +82,11 @@ to `runner.py`. Use `probes.py` for local APIs and system commands. Run
 pytest from the caller's plugins and suppresses captured output and locals
 because responses can include credentials. Keep parameter IDs public.
 The auto-updater uses the exit status, FAIL lines and the final summary.
+For independent read-only I/O, mark the test with
+`@pytest.mark.probe(func=helper)` and accept the `probe` fixture. The helper
+takes the case's parameter names as keyword arguments and runs before
+fixtures, in a pool of eight threads. Keep assertions and skips in the test.
+Mark long probes with `@pytest.mark.slow` to start them first.
 
 ## Verifying a change
 

@@ -1,15 +1,21 @@
+from functools import cache
+
 import pytest
 from probes import features, listening, run
 
 containers = sorted(features & {"homebridge", "anibridge"})
 if containers:
 
+    @cache
+    def running():
+        return run("sudo", "docker", "ps", "--format", "{{.Names}}").splitlines()
+
     def test_daemon():
-        run("sudo", "docker", "ps")
+        running()
 
     @pytest.mark.parametrize("name", containers)
     def test_running(name):
-        assert name in run("sudo", "docker", "ps", "--format", "{{.Names}}").splitlines()
+        assert name in running()
 
 
 if "homebridge" in features:

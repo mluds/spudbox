@@ -1,8 +1,9 @@
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
-from probes import api, check_job, env, features, properties, run
+from probes import api, check_job, env, features, properties, run, states
 
 services = [
     "plex",
@@ -43,21 +44,38 @@ if "anibridge" in features:
     timers.append("anibridge-check")
 
 
-@pytest.mark.parametrize(
-    "unit", [*(s + ".service" for s in services), *(t + ".timer" for t in timers)]
-)
+active_units = [*(s + ".service" for s in services), *(t + ".timer" for t in timers)]
+
+
+@cache
+def unit_states():
+    units = sorted(set(active_units + [u + ".service" for u in jobs + env["SETUP_UNITS"]]))
+    return states(units)
+
+
+@pytest.mark.parametrize("unit", active_units)
 def test_active(unit):
-    run("systemctl", "is-active", "--quiet", unit)
+    check_active(unit)
+
+
+def check_active(unit):
+    state = unit_states().get(unit)
+    if state is None:
+        # A systemd alias can resolve to a different Id.
+        run("systemctl", "is-active", "--quiet", unit)
+    else:
+        assert state["ActiveState"] in {"active", "reloading", "refreshing"}
 
 
 @pytest.mark.parametrize("job", jobs)
 def test_oneshot(job):
-    check_job(job + ".service")
+    unit = job + ".service"
+    check_job(unit, unit_states().get(unit))
 
 
 @pytest.mark.parametrize("unit", env["SETUP_UNITS"])
 def test_setup_stays_active(unit):
-    run("systemctl", "is-active", "--quiet", unit + ".service")
+    check_active(unit + ".service")
 
 
 if "codex" in features:
@@ -103,13 +121,20 @@ def test_media_queues():
     run("sudo", "spudbox-media", "queue")
 
 
-def test_media_dry_run():
+def media_dry_run():
     movie = next((m["tmdbId"] for m in api("radarr", "movie") if m["hasFile"]), None)
     if not movie:
+        return None
+    return run("spudbox-media", "rescan", "movie", str(movie), extra={"DRY_RUN": "1"}, merge=True)
+
+
+@pytest.mark.slow
+@pytest.mark.probe(func=media_dry_run)
+def test_media_dry_run(probe):
+    if probe is None:
         pytest.skip("no downloaded movies")
-    result = run("spudbox-media", "rescan", "movie", str(movie), extra={"DRY_RUN": "1"}, merge=True)
     assert any(
-        line.startswith("DRY RUN: GET plex /library/sections/") for line in result.splitlines()
+        line.startswith("DRY RUN: GET plex /library/sections/") for line in probe.splitlines()
     )
 
 
