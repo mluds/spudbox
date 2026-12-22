@@ -6,12 +6,13 @@ routes = [
     ("tautulli", "", (200, 302, 303)),
     *((app, "", (200, 302)) for app in ("sonarr", "radarr", "bazarr")),
     ("sabnzbd", "", (200, 302, 303)),
-    ("transmission", "", (401,)),
     ("jellyseerr", "/api/v1/settings/public", (200,)),
     ("audiobookshelf", "/healthcheck", (200,)),
     ("homepage", "", (200,)),
     ("caddy-admin", "/config/", (200,)),
 ]
+if "transmission" in features:
+    routes.append(("transmission", "", (401,)))
 if "homebridge" in features:
     routes.append(("homebridge", "/api/auth/settings", (200,)))
 

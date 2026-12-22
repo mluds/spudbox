@@ -12,16 +12,16 @@ services = [
     "radarr",
     "bazarr",
     "sabnzbd",
-    "transmission",
     "seerr",
     "audiobookshelf",
     "homepage-dashboard",
     "caddy",
     "smartd",
 ]
-timers = ["sabnzbd-resume", "radarr-auto-import", "restic-backups-local"]
+timers = ["restic-backups-local"]
 jobs = ["spudbox-secrets", *env["ALERT_UNITS"]]
 for feature, service in [
+    ("transmission", "transmission"),
     ("homebridge", "homebridge"),
     ("anibridge", "docker-anibridge"),
     ("claude-desktop", "claude-desktop"),

@@ -13,9 +13,13 @@ let
     "${storageDir}/data/media/movies"
     "${storageDir}/data/media/tv"
     "${storageDir}/data/media/audiobooks"
-    "${storageDir}/data/media/videos" # Transmission's download-dir
+    "${storageDir}/data/media/videos" # Plex personal videos
     "${storageDir}/data/misc"
     "${cacheDir}/data"
+    "${cacheDir}/data/downloads"
+    "${cacheDir}/appdata"
+  ]
+  ++ lib.optionals cfg.transmission.enable [
     "${cacheDir}/data/torrents"
     "${cacheDir}/data/torrents/complete"
     "${cacheDir}/data/torrents/complete/movies"
@@ -23,8 +27,6 @@ let
     "${cacheDir}/data/torrents/incomplete"
     "${cacheDir}/data/torrents/incomplete/movies"
     "${cacheDir}/data/torrents/incomplete/tv"
-    "${cacheDir}/data/downloads"
-    "${cacheDir}/appdata"
   ];
 
   usenetDirs = [
@@ -97,6 +99,8 @@ let
   };
 in
 {
+  _module.args.apps = import ./common/apps.nix { inherit cfg lib; };
+
   imports = [
     ./storage.nix
     ./common/options.nix
@@ -243,16 +247,18 @@ in
     # on an unmounted pool and fill the boot disk; they stay down instead.
     services = lib.mkMerge [
       (lib.genAttrs
-        [
-          "create-dirs"
-          "plex"
-          "sonarr"
-          "radarr"
-          "bazarr"
-          "transmission"
-          "sabnzbd"
-          "audiobookshelf"
-        ]
+        (
+          [
+            "create-dirs"
+            "plex"
+            "sonarr"
+            "radarr"
+            "bazarr"
+            "sabnzbd"
+            "audiobookshelf"
+          ]
+          ++ lib.optional cfg.transmission.enable "transmission"
+        )
         (_: {
           unitConfig.RequiresMountsFor = [
             storageDir
@@ -285,13 +291,13 @@ in
           # Their download and library dirs must exist when they start (on a
           # fresh install, Transmission's sandbox refuses to start without them).
           before = [
-            "transmission.service"
             "sabnzbd.service"
             "sonarr.service"
             "radarr.service"
             "plex.service"
             "audiobookshelf.service"
-          ];
+          ]
+          ++ lib.optional cfg.transmission.enable "transmission.service";
           serviceConfig.ExecStart = lib.getExe createDirsScript;
           wantedBy = [ "multi-user.target" ];
         };

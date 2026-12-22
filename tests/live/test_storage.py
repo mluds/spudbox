@@ -16,7 +16,7 @@ def test_mount():
         cache + "/data",
         *(
             cache + "/data/" + app + "/" + kind
-            for app in ("usenet", "torrents")
+            for app in (["usenet", "torrents"] if "transmission" in features else ["usenet"])
             for kind in ("complete", "incomplete")
         ),
         env["BACKUP_DIR"],

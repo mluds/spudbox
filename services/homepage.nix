@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  apps,
+  ...
+}:
 
 let
   cfg = config.spudbox;
@@ -13,7 +18,7 @@ let
 
   # homepage substitutes the contents of credential NAME (see credentials).
   file = name: "{{HOMEPAGE_FILE_${name}}}";
-  local = name: "http://localhost:${toString config.spudbox."${name}Port"}";
+  local = name: "http://localhost:${toString cfg."${name}Port"}";
   # homepage's <name> widget, talking to localhost:spudbox.<name>Port.
   widget =
     name: attrs:
@@ -93,6 +98,8 @@ in
         TAUTULLI_API_KEY = "tautulli/api-key";
         JELLYSEERR_API_KEY = "jellyseerr/api-key";
         SABNZBD_API_KEY = "sabnzbd/api-key";
+      }
+      // lib.optionalAttrs (apps ? transmission) {
         ADMIN_USERNAME = "admin/username";
         TRANSMISSION_PASSWORD = "transmission/password";
       };
@@ -236,7 +243,9 @@ in
             ];
           })
           (tile "sabnzbd" "SABnzbd" "Usenet Downloader" { key = file "SABNZBD_API_KEY"; })
-          (tile "transmission" "Transmission" "Torrent Downloader" {
+        ]
+        ++ lib.optional (apps ? transmission) (
+          tile "transmission" "Transmission" "Torrent Downloader" {
             username = file "ADMIN_USERNAME";
             password = file "TRANSMISSION_PASSWORD";
             fields = [
@@ -247,11 +256,11 @@ in
             ];
             rpcUrl = "/transmission/";
             enableLeechProgress = false;
-          })
-        ]
+          }
+        )
         ++ driveWidgets
-        ++ lib.optional cfg.homebridge.enable (tile "homebridge" "Homebridge" "Apple Home Integration" null)
-        ++ lib.optional cfg.anibridge.enable {
+        ++ lib.optional (apps ? homebridge) (tile "homebridge" "Homebridge" "Apple Home Integration" null)
+        ++ lib.optional (apps ? anibridge) {
           AniBridge = {
             icon = "si-anilist";
             href = "https://anibridge.${domain}";

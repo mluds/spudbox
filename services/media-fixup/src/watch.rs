@@ -160,6 +160,7 @@ pub fn run(roots: Vec<PathBuf>) -> Result<()> {
         lib.register(&root, false)?;
     }
     eprintln!("Watching {} directories", lib.dirs.len());
+    let mut batch = media_fixup::rescan::Batch::default();
     loop {
         let next = lib.pending.iter().min_by_key(|(_, t)| **t);
         let event = if let Some((path, deadline)) = next {
@@ -178,6 +179,7 @@ pub fn run(roots: Vec<PathBuf>) -> Result<()> {
                     }
                     match process(&path, stamp) {
                         Ok(Some((output, stamp))) => {
+                            batch.add(&output);
                             if output == path {
                                 lib.written.insert(output, stamp);
                             }
@@ -189,6 +191,7 @@ pub fn run(roots: Vec<PathBuf>) -> Result<()> {
                 }
             }
         } else {
+            batch.flush();
             rx.recv()?
         };
         lib.event(event.0, event.1, event.2)?;

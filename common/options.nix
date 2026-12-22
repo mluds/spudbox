@@ -79,6 +79,11 @@ in
     caddyAdminPort = port 2019 "Caddy admin API";
     jellyseerrPort = port 5055 "Jellyseerr (seerr)";
     homepagePort = port 3000 "Homepage dashboard";
+    transmission.enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Run the standalone Transmission torrent client and Flood UI.";
+    };
     transmissionPort = port 9091 "Transmission RPC/web UI";
     audiobookshelfPort = port 8000 "Audiobookshelf";
     homebridgePort = port 8581 "Homebridge UI";
@@ -399,6 +404,7 @@ in
     ++ lib.optional cfg.offsiteBackup.enable "offsite-backup"
     ++ lib.optional cfg.hddSpindown.enable "hdd-spindown"
     ++ lib.optional cfg.mediaFixup.enable "media-fixup"
+    ++ lib.optional cfg.transmission.enable "transmission"
     ++ lib.optional cfg.homebridge.enable "homebridge"
     ++ lib.optional cfg.anibridge.enable "anibridge"
     ++ lib.optional cfg.autoUpdate.enable "auto-update"

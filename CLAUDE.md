@@ -58,7 +58,8 @@ before any cleanup, hardening, or review, and keep it current:
 ### Script conventions
 
 - Shell scripts use `pkgs.writeShellApplication` (strict mode, `runtimeInputs`,
-  shellcheck at build time); Python ones are `.py` files next to their module,
+  shellcheck at build time). Keep longer scripts beside their modules and
+  pass settings via `runtimeEnv` or `lib.toShellVars`. Python ones are `.py` files next to their module,
   built with `pkgs.writers.writePython3Bin` (flake8 at build time). Values
   from Nix reach Python through the unit's environment; structured values
   through a `pkgs.writeText` JSON file (systemd's `Environment=` strips
@@ -74,6 +75,12 @@ before any cleanup, hardening, or review, and keep it current:
   `spudbox.features`, `lib.mkIf` in its module, feature guards in
   `tests/live/` (`if "feature" in features:`), and a line in `docs/GUIDE.md`'s settings
   table.
+
+- `common/apps.nix` defines shared web app metadata, including backup and
+  password defaults. Keep application-specific setup in the service module.
+- The Rust crate in `services/media-fixup` builds the watcher and
+  `spudbox-media`. Run `cargo fmt` there. Flake checks exercise both binaries
+  against temporary media and mock HTTP services.
 
 ## Live tests
 
@@ -202,7 +209,7 @@ nothing when current) by hand to see why. In order:
 - **Homebridge** (`update-homebridge.sh`, `services/homebridge.json`): the
   newest plain `YYYY-MM-DD` image tag (not `alpha-`/`beta-`), by digest. CI
   doesn't run Homebridge; the server's `spudbox-test` does. A deploy
-  restarts it on the new image (`restartTriggers`).
+  restarts its OCI unit on the new image.
 - **AniBridge** (`update-anibridge.sh`, `services/anibridge.json`): the
   newest GitHub release (`vX.Y.Z`), by the digest GHCR serves for it. Like
   Homebridge, only the server's `spudbox-test` runs it (`/readyz`'s

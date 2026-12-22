@@ -1,5 +1,6 @@
 {
   config,
+  apps,
   lib,
   pkgs,
   ...
@@ -20,17 +21,7 @@ let
   inherit (cfg) secretsDir;
 
   # Each has its own web login password in secrets/<name>/password.
-  passwordServices = [
-    "sonarr"
-    "radarr"
-    "bazarr"
-    "sabnzbd"
-    "transmission"
-    "tautulli"
-  ]
-  ++ lib.optional cfg.homebridge.enable "homebridge"
-  ++ lib.optional cfg.anibridge.enable "anibridge"
-  ++ [ "audiobookshelf" ];
+  passwordServices = lib.attrNames (lib.filterAttrs (_: app: app.password) apps);
 
   # file -> how to make it
   generated = {

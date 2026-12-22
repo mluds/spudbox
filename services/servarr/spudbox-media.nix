@@ -1,38 +1,28 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-
-# spudbox-media: request movies and shows through Jellyseerr and follow them
-# into Plex (see spudbox-media.sh). The request-media Claude Code skill
-# (.claude/skills/request-media, installed for spudbox.claudeCode.user) runs it.
+{ config, pkgs, ... }:
 let
   cfg = config.spudbox;
-
-  spudboxMedia = pkgs.writeShellApplication {
-    name = "spudbox-media";
-    runtimeInputs = with pkgs; [
-      coreutils
-      curl
-      jq
-      util-linux # column
-    ];
-    text =
-      lib.concatLines (
-        lib.mapAttrsToList (n: v: "export ${n}=${lib.escapeShellArg (toString v)}") {
-          SECRETS_DIR = cfg.secretsDir;
-          STORAGE_DIR = cfg.storageDir;
-          JELLYSEERR_PORT = cfg.jellyseerrPort;
-          RADARR_PORT = cfg.radarrPort;
-          SONARR_PORT = cfg.sonarrPort;
-          PLEX_PORT = cfg.plexPort;
-        }
-      )
-      + builtins.readFile ./spudbox-media.sh;
-  };
+  media = pkgs.callPackage ../media-fixup { };
 in
 {
-  environment.systemPackages = [ spudboxMedia ];
+  environment.systemPackages = [
+    (pkgs.writeShellApplication {
+      name = "spudbox-media";
+      runtimeInputs = [ pkgs.coreutils ];
+      runtimeEnv = {
+        SECRETS_DIR = cfg.secretsDir;
+        STORAGE_DIR = cfg.storageDir;
+        JELLYSEERR_PORT = toString cfg.jellyseerrPort;
+        RADARR_PORT = toString cfg.radarrPort;
+        SONARR_PORT = toString cfg.sonarrPort;
+        PLEX_PORT = toString cfg.plexPort;
+      };
+      text = ''
+        # sudo resets the environment. Keep dry runs read-only across re-exec.
+        if (( EUID != 0 )); then
+          exec /run/wrappers/bin/sudo "${pkgs.coreutils}/bin/env" DRY_RUN="''${DRY_RUN:-}" "$0" "$@"
+        fi
+        exec ${media}/bin/spudbox-media "$@"
+      '';
+    })
+  ];
 }

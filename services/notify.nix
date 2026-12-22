@@ -72,10 +72,6 @@ let
   ]
   ++ lib.optional cfg.offsiteBackup.enable "restic-backups-r2"
   ++ lib.optional cfg.hddSpindown.enable "check-drive-status"
-  ++ [
-    "sabnzbd-resume"
-    "radarr-auto-import"
-  ]
   ++ lib.optional cfg.autoUpdate.enable "spudbox-auto-update";
 in
 {

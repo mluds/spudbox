@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  helpers,
   ...
 }:
 
@@ -40,7 +39,7 @@ let
     "${storageDir}/data/media/movies"
   ];
 
-  # credential name -> secret, read by the script's `secret` function
+  # credential name -> secret, read by the shared Rust client
   credentials = {
     sonarr-api-key = "sonarr/api-key";
     radarr-api-key = "radarr/api-key";
@@ -49,6 +48,7 @@ let
 
   # Baked into the command so `sudo media-fixup FILE` works outside the unit.
   settings = gpuEnv // {
+    SECRETS_DIR = secretsDir;
     TV_DIR = "${storageDir}/data/media/tv";
     WORK_DIR = workDir;
     STATE_DIR = stateDir;
@@ -59,22 +59,10 @@ let
   };
 
   watcher = pkgs.callPackage ./media-fixup { };
-  rescan = pkgs.writeShellApplication {
-    name = "media-rescan";
-    runtimeInputs = with pkgs; [
-      curl
-      jq
-      xmlstarlet
-      coreutils
-      helpers
-    ];
-    text = builtins.readFile ./media-rescan.sh;
-  };
   mediaFixup = pkgs.writeShellApplication {
     name = "media-fixup";
     runtimeInputs = [
       pkgs.ffmpeg-full
-      rescan
     ];
     text =
       lib.concatLines (lib.mapAttrsToList (n: v: "export ${n}=${lib.escapeShellArg v}") settings)

@@ -8,7 +8,6 @@ use std::{
     io::Write,
     os::unix::fs::{MetadataExt, chown},
     path::{Path, PathBuf},
-    process::Command,
 };
 
 // Check identity again after potentially hours of encoding. A newer import
@@ -153,13 +152,6 @@ fn process(path: &Path, stamp: Stamp) -> Result<Option<(PathBuf, Stamp)>> {
     }
     let output = install(path, stamp, &input, &target)?;
     eprintln!("Rewrote {}", target.display());
-    if !Command::new("media-rescan")
-        .arg(&target)
-        .status()
-        .is_ok_and(|s| s.success())
-    {
-        eprintln!("Refresh failed for {}", target.display());
-    }
     Ok(Some((target, output)))
 }
 
@@ -172,12 +164,18 @@ fn main() -> Result<()> {
     }
     ensure!(args.peek().is_some(), "usage: media-fixup FILE...");
     let mut failed = false;
+    let mut batch = media_fixup::rescan::Batch::default();
     for path in args.map(PathBuf::from) {
-        if let Err(e) = Stamp::read(&path).and_then(|stamp| process(&path, stamp)) {
-            eprintln!("{}: {e:#}", path.display());
-            failed = true;
+        match Stamp::read(&path).and_then(|stamp| process(&path, stamp)) {
+            Ok(Some((output, _))) => batch.add(&output),
+            Ok(None) => (),
+            Err(e) => {
+                eprintln!("{}: {e:#}", path.display());
+                failed = true;
+            }
         }
     }
+    batch.flush();
     ensure!(!failed, "some files failed");
     Ok(())
 }

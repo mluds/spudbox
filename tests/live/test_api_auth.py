@@ -7,8 +7,9 @@ routes = {
     "bazarr": "/api/system/status",
     "jellyseerr": "/api/v1/settings/main",
     "audiobookshelf": "/api/libraries",
-    "transmission": "/transmission/rpc",
 }
+if "transmission" in features:
+    routes["transmission"] = "/transmission/rpc"
 authenticated = {**routes, "plex": "/identity", "sabnzbd": "/api", "tautulli": "/api/v2"}
 anonymous = {
     **routes,

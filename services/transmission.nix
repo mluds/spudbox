@@ -29,7 +29,7 @@ let
     EOF
   '';
 in
-{
+lib.mkIf config.spudbox.transmission.enable {
   services.transmission = {
     enable = true;
     package = pkgs.transmission_4;

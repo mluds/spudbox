@@ -18,9 +18,19 @@ pkgs.testers.runNixOSTest {
         ../template/spudbox.nix
       ];
       # Simulate a paired CLI offline. Alice never logs in to this VM.
-      spudbox.codex = {
-        enable = true;
-        user = "alice";
+      spudbox = {
+        transmission.enable = false;
+        codex = {
+          enable = true;
+          user = "alice";
+        };
+        storageDrives = [
+          {
+            device = "/dev/vdb";
+            partition = "/dev/vdb1";
+            mount = "/mnt/storage1";
+          }
+        ];
       };
       nixpkgs.overlays = [
         (_final: prev: {
@@ -36,13 +46,6 @@ pkgs.testers.runNixOSTest {
             esac
           '';
         })
-      ];
-      spudbox.storageDrives = [
-        {
-          device = "/dev/vdb";
-          partition = "/dev/vdb1";
-          mount = "/mnt/storage1";
-        }
       ];
       virtualisation = {
         # A test VM replaces fileSystems with its own; add the data mounts.
@@ -78,6 +81,12 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     machine.start()
     machine.wait_for_unit("multi-user.target")
+
+    with subtest("disabled downloads have no units, login or proxy"):
+        for unit in ["transmission.service", "radarr-auto-import.timer", "sabnzbd-resume.timer"]:
+            machine.succeed(f"test $(systemctl show -p LoadState --value {unit}) = not-found")
+        machine.fail("test -e /var/lib/secrets/transmission/password")
+        machine.fail("grep -q transmission.example.com /etc/caddy/caddy_config")
 
     with subtest("Codex starts without a login and recovers a missing daemon"):
         machine.wait_until_succeeds("test -f /home/alice/codex-running", timeout=120)

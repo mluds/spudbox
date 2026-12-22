@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 
@@ -103,62 +102,10 @@ in
     };
   };
 
-  systemd = {
-    services = {
-      sabnzbd.serviceConfig = import ./hardening.nix // {
-        UMask = "0002";
-        # Private state (ini, queue, logs); downloads live under cacheDir
-        StateDirectoryMode = "0700";
-        LoadCredential = lib.mapAttrsToList (name: path: "${name}:${secretsDir}/${path}") credentials;
-      };
-
-      sabnzbd-resume = {
-        description = "Resume SABnzbd if paused";
-        # No Requires=: the nightly backup stops SABnzbd (see radarr-auto-import).
-        after = [ "sabnzbd.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          # Unprivileged; the API key arrives via LoadCredential and is sent
-          # in a POST body from a file, never in the URL or on a command line.
-          DynamicUser = true;
-          RuntimeDirectory = "sabnzbd-resume";
-          LoadCredential = "sabnzbd-api-key:${secretsDir}/sabnzbd/api-key";
-          ExecStart = lib.getExe (
-            pkgs.writeShellApplication {
-              name = "sabnzbd-resume";
-              runtimeInputs = with pkgs; [
-                curl
-                jq
-              ];
-              text = ''
-                umask 077
-                API="http://localhost:${toString sabnzbdPort}/api"
-                KEY=$(tr -d '\n' < "$CREDENTIALS_DIRECTORY/sabnzbd-api-key")
-                printf 'mode=queue&output=json&apikey=%s' "$KEY" > "$RUNTIME_DIRECTORY/queue"
-                printf 'mode=resume&output=json&apikey=%s' "$KEY" > "$RUNTIME_DIRECTORY/resume"
-                if ! QUEUE=$(curl -sS --fail -d @"$RUNTIME_DIRECTORY/queue" "$API"); then
-                  echo "SABnzbd not reachable; will retry"
-                  exit 0
-                fi
-                PAUSED=$(jq -r '.queue.paused' <<< "$QUEUE")
-                if [ "$PAUSED" = "true" ]; then
-                  echo "SABnzbd is paused, resuming..."
-                  curl -sS --fail -o /dev/null -d @"$RUNTIME_DIRECTORY/resume" "$API"
-                fi
-              '';
-            }
-          );
-        };
-      };
-    };
-
-    timers.sabnzbd-resume = {
-      description = "Periodically resume SABnzbd if paused";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "hourly";
-        Persistent = true;
-      };
-    };
+  systemd.services.sabnzbd.serviceConfig = import ./hardening.nix // {
+    UMask = "0002";
+    # Private state (ini, queue, logs); downloads live under cacheDir
+    StateDirectoryMode = "0700";
+    LoadCredential = lib.mapAttrsToList (name: path: "${name}:${secretsDir}/${path}") credentials;
   };
 }

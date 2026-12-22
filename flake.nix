@@ -177,6 +177,19 @@
 
           all-features = evaluates "spudbox-all-features-eval" allFeatures;
           media-fixup = pkgs.callPackage ./services/media-fixup { };
+          media-api =
+            pkgs.runCommand "spudbox-media-api"
+              {
+                nativeBuildInputs = [
+                  (pkgs.callPackage ./services/media-fixup { })
+                  pkgs.python3
+                  pkgs.ffmpeg-full
+                ];
+              }
+              ''
+                python3 ${./tests/media.py}
+                touch "$out"
+              '';
 
           # Built, not just evaluated: its pinned hash breaks whenever nixpkgs
           # moves Caddy (scripts/update-caddy.sh recomputes it).

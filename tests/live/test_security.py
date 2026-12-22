@@ -119,13 +119,12 @@ def readable_state(account):
         "plexpy",
         "audiobookshelf",
         "jellyseerr",
-        "transmission",
         "sabnzbd",
         "sonarr",
         "radarr",
         "bazarr",
     }
-    names.update(features & {"homebridge", "anibridge"})
+    names.update(features & {"homebridge", "anibridge", "transmission"})
     paths = ["/var/lib/" + name for name in sorted(names - {account})]
     # Permission denied on a private directory is expected.
     run("sudo", "-u", account, "true")
@@ -166,7 +165,7 @@ def test_homepage_read_only():
 
 
 sandboxed = ["bazarr", "sabnzbd", "audiobookshelf", "tautulli", "plex", "seerr", "caddy"]
-dynamic = ["sabnzbd-resume", "radarr-auto-import"]
+dynamic = []
 capabilities = {"caddy": "cap_net_bind_service", "plex": "", "seerr": ""}
 if "hdd-spindown" in features:
     sandboxed.append("drive-status-http")

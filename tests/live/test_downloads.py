@@ -1,10 +1,6 @@
 import json
 
-from probes import api, env, expect, request
-
-
-def test_queue_active():
-    assert api("sabnzbd", "queue")["queue"]["paused"] is False
+from probes import api, env, expect, features, request
 
 
 def test_queue_accessible():
@@ -25,13 +21,16 @@ def test_categories():
     }
 
 
-def test_transmission_directory():
-    path = "/transmission/rpc"
-    status, _, sid = request("transmission", path, auth=True)
-    expect(status, (409,))
-    assert sid
-    status, data, _ = request("transmission", path, auth=True, session=sid)
-    expect(status, (200,))
-    assert (
-        json.loads(data)["arguments"]["download-dir"] == env["STORAGE_DIR"] + "/data/media/videos"
-    )
+if "transmission" in features:
+
+    def test_transmission_directory():
+        path = "/transmission/rpc"
+        status, _, sid = request("transmission", path, auth=True)
+        expect(status, (409,))
+        assert sid
+        status, data, _ = request("transmission", path, auth=True, session=sid)
+        expect(status, (200,))
+        assert (
+            json.loads(data)["arguments"]["download-dir"]
+            == env["STORAGE_DIR"] + "/data/media/videos"
+        )

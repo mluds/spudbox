@@ -33,68 +33,13 @@ let
       jq
       systemd
     ];
-    text = ''
-      cd ${secretsDir}
-      missing=0
-      for file in plex/token anilist/token admin/username anibridge/password; do
-        if [ ! -s "$file" ]; then
-          echo "MISSING: ${secretsDir}/$file"
-          missing=1
-        fi
-      done
-      [ "$missing" -eq 0 ] || exit 1
-
-      umask 077
-      install -d -m 700 ${runDir}
-      # The image's /init runs AniBridge as PUID:PGID (and chowns /config).
-      printf 'PUID=%s\nPGID=%s\n' "$(id -u anibridge)" "$(id -g anibridge)" > ${runDir}/env
-
-      # JSON is valid YAML. Tokens are read by jq from their files, never
-      # passed as arguments.
-      jq -n \
-        --rawfile plexToken plex/token \
-        --rawfile anilistToken anilist/token \
-        --rawfile username admin/username \
-        --rawfile password anibridge/password \
-        '
-          def secret: sub("\\s+$"; "");
-          {
-            log_level: "INFO",
-            global_config: {
-              library_provider: "plex",
-              list_provider: "anilist",
-              # No webhook: that needs Plex Pass. Polling catches a finished
-              # episode within a minute; a full scan runs daily.
-              scan_modes: ["periodic", "poll"],
-              # Never delete an AniList entry or lower its progress. The
-              # default sync rules already keep ratings and reviews out and
-              # prevent regressions.
-              destructive_sync: false,
-              dry_run: ${lib.boolToString cfg.anibridge.dryRun},
-              library_provider_config: {
-                plex: {url: "http://127.0.0.1:${toString plexPort}", token: ($plexToken | secret)}
-              },
-              list_provider_config: {anilist: {token: ($anilistToken | secret)}}
-            },
-            web: {
-              host: "127.0.0.1",
-              port: ${toString anibridgePort},
-              basic_auth: {username: ($username | secret), password: ($password | secret)}
-            }
-          }
-        ' > ${runDir}/config.yaml
-
-      if cmp -s ${runDir}/config.yaml ${dataDir}/config.yaml; then
-        rm ${runDir}/config.yaml
-        echo "config.yaml unchanged."
-      else
-        install -m 600 -o anibridge -g anibridge ${runDir}/config.yaml ${dataDir}/config.yaml
-        rm ${runDir}/config.yaml
-        echo "Wrote ${dataDir}/config.yaml; restarting AniBridge."
-        # --no-block: the container is ordered after this unit.
-        systemctl --no-block try-restart docker-anibridge.service
-      fi
-    '';
+    runtimeEnv = {
+      inherit secretsDir runDir dataDir;
+      dryRun = lib.boolToString cfg.anibridge.dryRun;
+      plexPort = toString plexPort;
+      anibridgePort = toString anibridgePort;
+    };
+    text = builtins.readFile ./anibridge-config.sh;
   };
 
   # Daily, after the 02:30 backup and the 04:30 auto-update (both restart
@@ -114,80 +59,11 @@ let
       jq
       systemd
     ];
-    text = ''
-      readyz=http://127.0.0.1:${toString anibridgePort}/readyz
-
-      # check_expiry FILE: the JWT's exp claim is more than 30 days away
-      check_expiry() {
-        local exp days
-        exp=$(jq -Rr 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/")
-          | . + ("=" * ((4 - length % 4) % 4)) | @base64d | fromjson | .exp' "$1" 2>/dev/null) || exp=
-        if ! [[ $exp =~ ^[0-9]+$ ]]; then
-          echo "The AniList token isn't a JWT with an expiry date: is it the client secret? See docs/GUIDE.md"
-          return 1
-        fi
-        days=$(( (exp - $(date +%s)) / 86400 ))
-        if [ "$days" -lt 30 ]; then
-          echo "The AniList token expires on $(date -d "@$exp" +%F) ($days days): renew it (docs/GUIDE.md, AniList sync)"
-          return 1
-        fi
-        echo "The AniList token expires on $(date -d "@$exp" +%F) ($days days)."
-      }
-
-      # check_viewer HTTP_CODE BODY_FILE: AniList's answer to { Viewer { name } }
-      check_viewer() {
-        local user
-        user=$(jq -r '.data.Viewer.name // empty' "$2" 2>/dev/null) || user=
-        if [ "$1" = 200 ] && [ -n "$user" ]; then
-          echo "AniList token works (user $user)."
-        elif [ "$1" = 400 ] || [ "$1" = 401 ]; then
-          echo "AniList rejected the token in ${secretsDir}/anilist/token: renew it (docs/GUIDE.md, AniList sync)"
-          return 1
-        else
-          echo "Couldn't check the AniList token: AniList answered HTTP $1"
-          return 1
-        fi
-      }
-
-      # sync_failed URL: AniBridge runs, but a profile failed to start
-      sync_failed() {
-        curl -s --max-time 10 "$1" | jq -e '.scheduler_running and .profiles.failed > 0' >/dev/null
-      }
-
-      case ''${1:-} in
-        --expiry) check_expiry "$2"; exit ;;
-        --viewer) check_viewer "$2" "$3"; exit ;;
-        --sync-failed) sync_failed "$2"; exit ;;
-      esac
-
-      status=0
-      umask 077
-      tmp=$(mktemp -d)
-      trap 'rm -r "$tmp"' EXIT
-      token=${secretsDir}/anilist/token
-      jq -Rrj '"Authorization: Bearer " + sub("\\s+$"; "") + "\n"' "$token" > "$tmp/auth"
-      code=$(curl -s --max-time 30 --retry 3 -o "$tmp/viewer" -w '%{http_code}' -H @"$tmp/auth" \
-        -H "Content-Type: application/json" -d '{"query":"{ Viewer { name } }"}' \
-        https://graphql.anilist.co) || true
-      check_viewer "''${code:-000}" "$tmp/viewer" || status=1
-      check_expiry "$token" || status=1
-
-      if sync_failed "$readyz"; then
-        echo "AniBridge isn't syncing (a profile failed to start); restarting it."
-        systemctl restart anibridge-config.service docker-anibridge.service
-        for _ in $(seq 60); do
-          curl -s --max-time 10 "$readyz" | jq -e '.ready' >/dev/null 2>&1 && break
-          sleep 5
-        done
-        if curl -s --max-time 10 "$readyz" | jq -e '.ready' >/dev/null 2>&1; then
-          echo "AniBridge is syncing again."
-        else
-          echo "AniBridge still isn't syncing after a restart: journalctl -u docker-anibridge"
-          status=1
-        fi
-      fi
-      exit "$status"
-    '';
+    runtimeEnv = {
+      inherit secretsDir;
+      anibridgePort = toString anibridgePort;
+    };
+    text = builtins.readFile ./anibridge-check.sh;
   };
 in
 lib.mkIf cfg.anibridge.enable {

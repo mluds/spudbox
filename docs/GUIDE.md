@@ -85,7 +85,7 @@ page on your home network, at `https://<app>.<your domain>`:
 | `bazarr.<domain>` | [Bazarr](https://www.bazarr.media) | Finds subtitles in your languages |
 | `tautulli.<domain>` | [Tautulli](https://tautulli.com) | Plex statistics: who watched what, and when |
 | `audiobookshelf.<domain>` | [Audiobookshelf](https://www.audiobookshelf.org) | Audiobooks and podcasts, with its own phone apps |
-| `transmission.<domain>` | [Transmission](https://transmissionbt.com) + [Flood](https://flood.js.org) | A torrent client, for downloads you add by hand (it isn't connected to Sonarr or Radarr) |
+| `transmission.<domain>` | [Transmission](https://transmissionbt.com) + [Flood](https://flood.js.org) | Optional torrent client for manual downloads |
 | `homebridge.<domain>` | [Homebridge](https://homebridge.io) | Optional: a HomeKit bridge |
 | `anibridge.<domain>` | [AniBridge](https://github.com/anibridge/anibridge) | Optional: keeps your [AniList](https://anilist.co) up to date with the anime you watch in Plex (see AniList sync) |
 
@@ -94,6 +94,15 @@ your usenet indexer for it and hands the best match to SABnzbd. When the
 download is done, Radarr renames it into `Movies` and Plex picks it up.
 Bazarr then fetches subtitles. TV shows go the same way through Sonarr, and
 new episodes keep arriving on their own.
+
+A paused SABnzbd queue stays paused until you resume it or its own schedule
+resumes it. If Radarr blocks a download, review its reason under Activity →
+Queue and use Manual Import when appropriate. Normal imports remain automatic.
+
+Set `spudbox.transmission.enable = false;` to skip the torrent client, its web
+route and its dashboard card. Existing data and passwords stay on disk.
+The Videos library in Plex stays available. Re-enable Transmission before
+restoring its application state from a snapshot.
 
 **Behind the scenes:**
 
@@ -398,6 +407,7 @@ descriptions and defaults. The main ones:
 | `offsiteBackup.enable` | off | Copy backups to an S3 bucket |
 | `hddSpindown.enable` | off | Spin idle data HDDs down, show their state on the dashboard, and log what wakes them (`sudo drive-wakes`) |
 | `mediaFixup.enable` | off | Fix Dolby Vision profile 5 and 8 files (Intel iGPU) |
+| `transmission.enable` | on | Standalone torrent client with Flood UI |
 | `homebridge.enable` | off | HomeKit bridge in Docker |
 | `anibridge.enable` | off | Plex watch progress to AniList (see AniList sync) |
 | `anibridge.dryRun` | `false` | AniBridge only logs what it would change |

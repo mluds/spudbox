@@ -20,6 +20,17 @@ if containers:
 
 if "homebridge" in features:
 
+    def test_homebridge_state():
+        mount = run(
+            "sudo",
+            "docker",
+            "inspect",
+            "homebridge",
+            "--format",
+            '{{.HostConfig.NetworkMode}} {{range .Mounts}}{{if eq .Destination "/homebridge"}}{{.Source}}{{end}}{{end}}',
+        )
+        assert mount == "host /var/lib/homebridge/volumes"
+
     def test_hap():
         assert listening(51215)
 

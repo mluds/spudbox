@@ -1,5 +1,6 @@
 {
   config,
+  apps,
   lib,
   pkgs,
   ...
@@ -30,22 +31,7 @@ let
     audiobookshelf.extraConfig = "encode gzip zstd";
     plex.proxyConfig = "header_up X-Real-IP {http.request.remote.host}";
   };
-  proxies = lib.genAttrs (
-    [
-      "audiobookshelf"
-      "bazarr"
-      "homepage"
-      "jellyseerr"
-      "plex"
-      "radarr"
-      "sabnzbd"
-      "sonarr"
-      "tautulli"
-      "transmission"
-    ]
-    ++ lib.optional cfg.homebridge.enable "homebridge"
-    ++ lib.optional cfg.anibridge.enable "anibridge"
-  ) (name: { port = cfg."${name}Port"; } // proxyExtras.${name} or { });
+  proxies = lib.mapAttrs (name: app: { inherit (app) port; } // proxyExtras.${name} or { }) apps;
 
   virtualHost =
     {
