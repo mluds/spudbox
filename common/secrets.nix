@@ -30,7 +30,6 @@ let
     "radarr/api-key" = "hex";
     "sabnzbd/api-key" = "hex";
     "sabnzbd/nzb-key" = "hex";
-    "audiobookshelf/token-secret" = "password";
     "restic/password" = "password";
   }
   // lib.genAttrs (map (svc: "${svc}/password") passwordServices) (_: "password")

@@ -15,7 +15,6 @@ import sys
 import time
 
 import bcrypt
-import jwt
 import requests
 
 SECRETS_DIR = os.environ["SECRETS_DIR"]
@@ -41,18 +40,6 @@ def user_count():
         conn.close()
 
 
-def get_token_secret():
-    conn = sqlite3.connect(DB_PATH)
-    row = conn.execute("SELECT value FROM settings WHERE key = 'server-settings'").fetchone()
-    conn.close()
-    if row:
-        secret = json.loads(row[0]).get("tokenSecret", "")
-        if secret:
-            return secret
-    # The DB doesn't have it yet
-    return read_secret("audiobookshelf/token-secret")
-
-
 # Generous: after the root-user reset, a slow machine (or CI's VM) can take
 # well over 30 s to bring Audiobookshelf back up.
 def wait_for_port(host, port, timeout=300, retry_interval=1):
@@ -66,9 +53,9 @@ def wait_for_port(host, port, timeout=300, retry_interval=1):
     sys.exit(f"Audiobookshelf didn't open port {port}")
 
 
-def reset_root_user(username, token):
+def reset_root_user(username, password):
     pash = bcrypt.hashpw(
-        read_secret("audiobookshelf/password").encode("utf-8"),
+        password.encode("utf-8"),
         bcrypt.gensalt(rounds=8, prefix=b"2a"),
     ).decode()
     conn = sqlite3.connect(DB_PATH)
@@ -77,10 +64,10 @@ def reset_root_user(username, token):
     cursor.execute(
         """
     INSERT INTO users (
-      id, username, email, pash, type, token, isActive, isLocked, lastSeen,
+      id, username, email, pash, type, isActive, isLocked, lastSeen,
       permissions, bookmarks, extraData, createdAt, updatedAt
     ) VALUES (
-      ?, ?, '', ?, 'root', ?, 1, 0, NULL, ?, '[]', ?,
+      ?, ?, '', ?, 'root', 1, 0, NULL, ?, '[]', ?,
       datetime('now') || ' +00:00', datetime('now') || ' +00:00'
     )
     """,
@@ -88,7 +75,6 @@ def reset_root_user(username, token):
             USER_ID,
             username,
             pash,
-            token,
             json.dumps(
                 {
                     "download": True,
@@ -114,9 +100,9 @@ def reset_root_user(username, token):
 
 def create_library(headers):
     lib_name = "Audiobooks"
-    libraries = requests.get(f"{BASE_URL}/api/libraries", headers=headers, timeout=30).json()[
-        "libraries"
-    ]
+    response = requests.get(f"{BASE_URL}/api/libraries", headers=headers, timeout=30)
+    response.raise_for_status()
+    libraries = response.json()["libraries"]
     if any(lib["name"] == lib_name for lib in libraries):
         print("Audiobooks library already exists")
         return
@@ -154,16 +140,20 @@ def main():
         )
 
     username = read_secret("admin/username")
-    # A forged root token, used only for this setup's own API calls.
-    # Homepage's key is a scoped API key managed by audiobookshelf-access.
-    token = jwt.encode(payload={"userId": USER_ID, "username": username}, key=get_token_secret())
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-
+    password = read_secret("audiobookshelf/password")
     subprocess.run(["systemctl", "stop", "audiobookshelf"], check=True)
-    reset_root_user(username, token)
+    reset_root_user(username, password)
     subprocess.run(["systemctl", "start", "audiobookshelf"], check=True)
     wait_for_port(HOST, PORT)
-    create_library(headers)
+
+    # Audiobookshelf 3 rejects legacy user tokens. Use a short-lived login
+    # for setup, just as audiobookshelf-access does for key management.
+    response = requests.post(
+        f"{BASE_URL}/login", json={"username": username, "password": password}, timeout=30
+    )
+    response.raise_for_status()
+    token = response.json()["user"]["accessToken"]
+    create_library({"Authorization": f"Bearer {token}"})
 
 
 if __name__ == "__main__":

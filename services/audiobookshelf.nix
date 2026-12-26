@@ -26,7 +26,6 @@ let
     libraries = with pkgs.python3Packages; [
       requests
       bcrypt
-      pyjwt
     ];
     flakeIgnore = [ "E501" ];
   } (builtins.readFile ./audiobookshelf-config.py);
@@ -48,7 +47,7 @@ in
     group = "media";
   };
 
-  # The DB holds user password hashes and the root API token
+  # The DB holds user password hashes and signing secrets
   systemd.services = {
     audiobookshelf.serviceConfig = import ./hardening.nix // {
       StateDirectoryMode = "0700";

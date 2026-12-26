@@ -124,6 +124,14 @@ pkgs.testers.runNixOSTest {
                      "networkmanager-ipv6-off"]:
             machine.wait_for_unit(f"{unit}.service", timeout=600)
 
+    with subtest("Homepage can read the new Audiobooks library after setup runs again"):
+        machine.succeed("systemctl restart audiobookshelf-access.service")
+        machine.succeed("""
+            printf 'Authorization: Bearer %s' "$(cat /var/lib/secrets/audiobookshelf/apikey)" |
+                curl -fsS -H @- http://127.0.0.1:8000/api/libraries |
+                jq -e '[.libraries[].name] == ["Audiobooks"]' >/dev/null
+        """)
+
     with subtest("IPv6 is off, including in NetworkManager's wired profiles"):
         machine.succeed("test \"$(sysctl -n net.ipv6.conf.all.disable_ipv6)\" = 1")
         machine.succeed(
