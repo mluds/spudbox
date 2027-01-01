@@ -267,6 +267,7 @@ Newest first. Don't redo these.
 
 | Date | Commit | Change |
 | --- | --- | --- |
+| 2027-01-01 | (this commit) | For Nixpkgs `32495c7` only, the daily updater takes the [Python 3.14 documentation fix](https://github.com/NixOS/nixpkgs/pull/609762) from the next release-26.11 commit. Later channel revisions proceed normally. |
 | 2026-12-26 | (this commit) | Audiobookshelf 3 rejects legacy user tokens. First-time setup now uses the login API for a short-lived access token. The VM checks that Homepage can read the library after a second setup run. |
 | 2026-12-22 | (this commit) | Added shared app metadata, optional Transmission, standalone service scripts, OCI Homebridge and a Rust CLI sharing targeted rescans with the watcher. Retired automatic SABnzbd resume and Radarr import retries. |
 | 2026-12-21 | (this commit) | Local snapshot checks avoid writing Restic locks on cached reads. Apps restart before pruning. The VM holds the prune lock to verify restart ordering, restores the snapshot and tests recovery after a failed backup. |

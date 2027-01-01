@@ -42,6 +42,13 @@ old_rev=$(jq -r .nodes.nixpkgs.locked.rev flake.lock)
 before=$(versions)
 "${NIX[@]}" flake update nixpkgs 2>/dev/null
 new_rev=$(jq -r .nodes.nixpkgs.locked.rev flake.lock)
+# This channel revision breaks Python 3.14's docs before the VM can boot.
+# Use its direct successor on release-26.11 (NixOS/nixpkgs#609762) until
+# the channel advances. Keep the original channel in the lock file.
+if [ "$new_rev" = 32495c760d5d963a175b0048d9447612acc3574f ]; then
+  "${NIX[@]}" flake lock --override-input nixpkgs github:NixOS/nixpkgs/7706dbc4e987f17b37351d01440bb88560430391
+  new_rev=$(jq -r .nodes.nixpkgs.locked.rev flake.lock)
+fi
 [ "$new_rev" = "$old_rev" ] && exit 0
 after=$(versions)
 
